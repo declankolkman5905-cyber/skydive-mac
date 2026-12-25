@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import time
+from difflib import SequenceMatcher
 from typing import Sequence
 
 from ..types import Frame
@@ -301,6 +302,107 @@ def risk_level(text: str, levels: int = 5) -> float:
     return 0.0
 
 
+# Words supplied by the instruction rather than the thing the user means.
+# Removing them keeps "click that Save button" focused on "Save".
+_TARGET_CONTEXT = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "at",
+        "button",
+        "choose",
+        "click",
+        "control",
+        "do",
+        "element",
+        "find",
+        "for",
+        "go",
+        "in",
+        "is",
+        "it",
+        "item",
+        "me",
+        "my",
+        "of",
+        "on",
+        "open",
+        "please",
+        "press",
+        "said",
+        "select",
+        "show",
+        "tap",
+        "that",
+        "the",
+        "these",
+        "this",
+        "those",
+        "to",
+        "user",
+        "with",
+    }
+)
+
+
+def _target_words(value: str) -> list[str]:
+    """Unicode-normalized words used to compare a spoken reference with a label."""
+    return re.findall(r"[^\W_]+", normalize(value), flags=re.UNICODE)
+
+
+def _target_score(request: str, option: str) -> float:
+    """A small offline relevance score; it never invents semantic synonyms."""
+    request_words = _target_words(request)
+    option_words = _target_words(option)
+    if not request_words or not option_words:
+        return 0.0
+
+    request_focus = [word for word in request_words if word not in _TARGET_CONTEXT] or request_words
+    option_focus = [word for word in option_words if word not in _TARGET_CONTEXT] or option_words
+    request_phrase = " ".join(request_words)
+    option_phrase = " ".join(option_words)
+
+    # A complete label phrase is strong evidence, even when the request has
+    # extra words around it ("click the Save As button").
+    score = 5.0 if re.search(rf"(?<!\w){re.escape(option_phrase)}(?!\w)", request_phrase) else 0.0
+
+    # Match each label word at most once. Prefix forms cover small inflections
+    # (setting/settings); a high similarity threshold covers an obvious typo.
+    used: set[int] = set()
+    matched = 0
+    for label_word in option_focus:
+        best_score = 0.0
+        best_index: int | None = None
+        for index, request_word in enumerate(request_focus):
+            if index in used:
+                continue
+            if label_word == request_word:
+                similarity = 1.0
+            elif min(len(label_word), len(request_word)) >= 4 and (
+                label_word.startswith(request_word) or request_word.startswith(label_word)
+            ):
+                similarity = 0.82
+            elif (
+                min(len(label_word), len(request_word)) >= 5
+                and SequenceMatcher(None, label_word, request_word).ratio() >= 0.88
+            ):
+                similarity = 0.7
+            else:
+                similarity = 0.0
+            if similarity > best_score:
+                best_score, best_index = similarity, index
+        if best_index is not None:
+            used.add(best_index)
+            matched += 1
+            score += best_score
+
+    if option_focus:
+        score += 0.5 * matched / len(option_focus)
+    return score
+
+
 class LocalDecider:
     name = "local"
 
@@ -320,11 +422,21 @@ class LocalDecider:
                     a.probability = 0.5
             elif q.kind == "choice":
                 opts = q.options or []
-                words = set(re.findall(r"\w+", text.lower()))
-                scores = [len(words & set(re.findall(r"\w+", o.lower()))) + 0.01 for o in opts]
-                total = sum(scores) or 1.0
-                a.probabilities = {o: s / total for o, s in zip(opts, scores)}
-                a.choice = max(a.probabilities, key=a.probabilities.get) if opts else None
+                scores = [_target_score(text, option) for option in opts]
+                if not opts:
+                    a.probabilities = {}
+                    a.choice = None
+                elif max(scores, default=0.0) <= 0.0:
+                    # No lexical evidence: report uncertainty instead of
+                    # ringing the first visible control by arbitrary order.
+                    a.probabilities = {option: 1.0 / len(opts) for option in opts}
+                    a.choice = None
+                else:
+                    total = sum(scores)
+                    a.probabilities = {option: score / total for option, score in zip(opts, scores)}
+                    best = max(scores)
+                    winners = [option for option, score in zip(opts, scores) if abs(score - best) <= 1e-9]
+                    a.choice = winners[0] if len(winners) == 1 else None
             else:
                 a.score = risk_level(text, q.levels or 5)
             a.latency_ms = (time.perf_counter() - start) * 1000
