@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from freefall.extras import comms, diagnostics, language, research, smarthome, wakeword
-from freefall.extras.__main__ import build_parser
+from freefall.extras import comms, diagnostics, jarvis_cli, language, research, smarthome, wakeword
 
 
 class TestLanguageAndTalkBack(unittest.TestCase):
@@ -21,6 +21,7 @@ class TestLanguageAndTalkBack(unittest.TestCase):
             self.assertEqual(language.detect("Bonjour et merci pour votre aide"), "fr")
             self.assertEqual(language.detect("こんにちは世界"), "ja")
             self.assertEqual(language.detect("The quick brown fox and the hound"), "en")
+            self.assertGreaterEqual(len(language.load_catalog()), 99)
 
     def test_talk_back_plan_and_runner(self) -> None:
         calls: list[list[str]] = []
@@ -69,7 +70,9 @@ class TestWakeWord(unittest.TestCase):
 
     def test_config_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = wakeword.save_config(tmp, wakeword.WakeConfig(enabled=True, phrases=("Jarvis", "Computer"), cooldown_seconds=1.5))
+            cfg = wakeword.save_config(
+                tmp, wakeword.WakeConfig(enabled=True, phrases=("Jarvis", "Computer"), cooldown_seconds=1.5)
+            )
             loaded = wakeword.load_config(tmp)
             self.assertEqual(loaded, cfg)
             self.assertEqual(loaded.phrases, ("jarvis", "computer"))
@@ -168,7 +171,9 @@ class TestResearchAndDiagnostics(unittest.TestCase):
         self.assertEqual(len(report.alerts), 4)
 
     def test_cli_parser_registers_all_new_commands(self) -> None:
-        parser = build_parser()
+        parser = argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="cmd", required=True)
+        jarvis_cli.register(sub, lambda a: Path("/tmp"), lambda d: None)
         for argv in (
             ["lang", "fr"],
             ["talkback", "hello"],
