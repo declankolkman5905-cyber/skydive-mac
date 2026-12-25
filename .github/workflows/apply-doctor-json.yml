@@ -1,0 +1,27 @@
+name: One-shot doctor JSON patch
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-doctor-json.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch cli.py
+        run: python3 tools/patch_cli_doctor_json.py
+      - name: Commit and push
+        run: |
+          git config user.name "declankolkman5905-cyber"
+          git config user.email "declan.kolkman5905@gmail.com"
+          git add src/freefall/cli.py
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Add --json flag and branch to doctor"
+          git push
