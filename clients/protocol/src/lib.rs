@@ -48,6 +48,8 @@ pub mod ev {
     pub const CONFIRM_REQUEST: &str = "confirm.request";
     pub const INK_DRAW: &str = "ink.draw";
     pub const SAY: &str = "say";
+    /// The brain switched a free extra mode (HUD accent and title).
+    pub const MODE_CHANGED: &str = "mode.changed";
     pub const TASK_UPDATED: &str = "task.updated";
     pub const CLOCK_REPORT: &str = "clock.report";
     pub const ERROR: &str = "error";
@@ -78,7 +80,7 @@ pub const CLIENT_TO_BRAIN: [&str; 19] = [
     ev::ANSWER_INSERT,
     ev::DRAW_EVENT,
 ];
-pub const BRAIN_TO_CLIENT: [&str; 15] = [
+pub const BRAIN_TO_CLIENT: [&str; 16] = [
     ev::SESSION_CREATED,
     ev::LABEL_UPDATED,
     ev::COMMANDS,
@@ -87,6 +89,7 @@ pub const BRAIN_TO_CLIENT: [&str; 15] = [
     ev::CONFIRM_REQUEST,
     ev::INK_DRAW,
     ev::SAY,
+    ev::MODE_CHANGED,
     ev::TASK_UPDATED,
     ev::CLOCK_REPORT,
     ev::ERROR,

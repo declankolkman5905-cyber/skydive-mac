@@ -45,7 +45,9 @@ def test_bad_name_is_refused(tmp_path):
         callmode.prepare("bad\nname", tmp_path)
 
 
-def test_contact_lookup_and_open_use_injected_runner():
+def test_contact_lookup_and_open_use_injected_runner(monkeypatch):
+    monkeypatch.setattr(callmode.sys, "platform", "darwin")
+
     def lookup(args, **kwargs):
         assert args[0] == "osascript" and "Contacts" in args[2]
         return subprocess.CompletedProcess(args, 0, "+1 (555) 123-4567\n", "")

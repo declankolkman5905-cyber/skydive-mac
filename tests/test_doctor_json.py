@@ -44,7 +44,11 @@ def _doctor_json(monkeypatch, capsys, tmp_path, provider, key=None, perms=ALL_OK
     monkeypatch.setattr(cli, "_local_servers", fake_local)
     monkeypatch.setattr(cli, "_perm_checks", lambda: list(perms))
     monkeypatch.setattr(cli, "app_selection", lambda: (None, None))
-    monkeypatch.setattr(cli.app_status, "check", lambda: (["Freefall.app: not found in /Applications or ~/Applications (CLI only)."], [], False))
+    monkeypatch.setattr(
+        cli.app_status,
+        "check",
+        lambda: (["Freefall.app: not found in /Applications or ~/Applications (CLI only)."], [], False),
+    )
     monkeypatch.setattr(cli, "_port_open", lambda host, port: True)
     monkeypatch.setattr(cli, "pointer_check", lambda cfg: ("off (optional)", None))
     monkeypatch.setattr(cli, "voice_check", lambda cfg: ("fake: (scripted)", None))
@@ -79,7 +83,10 @@ def test_doctor_json_missing_model_key_exits_1(monkeypatch, capsys, tmp_path):
     assert checks["model_key"]["status"] == "missing"
     assert "OPENAI_API_KEY" in checks["model_key"]["text"]
     assert checks["model_key"]["fix"]
-    assert any("No model is reachable" in fix or "The configured model openai:gpt-x needs OPENAI_API_KEY" in fix for fix in payload["fixes"])
+    assert any(
+        "No model is reachable" in fix or "The configured model openai:gpt-x needs OPENAI_API_KEY" in fix
+        for fix in payload["fixes"]
+    )
     assert "sk-" not in out
 
 

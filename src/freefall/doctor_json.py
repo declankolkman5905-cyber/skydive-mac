@@ -167,7 +167,11 @@ def cmd_doctor_json(args) -> int:
     data_bad = "shared" in data_text or "not writable" in data_text or "cannot" in data_text
     add("data_folder", "warn" if data_bad else "ok", data_text)
 
-    how = "start with freefall serve" if sys.platform == "win32" else "Freefall.app starts one by itself; by hand: freefall serve"
+    how = (
+        "start with freefall serve"
+        if sys.platform == "win32"
+        else "Freefall.app starts one by itself; by hand: freefall serve"
+    )
     add(
         "brain",
         "ok" if brain_up else "warn",
@@ -181,8 +185,12 @@ def cmd_doctor_json(args) -> int:
     else:
         add("displays", "warn", "Displays: none found")
 
-    add("pointer", "missing" if point_fix else ("warn" if "WARNING" in point_line else "ok"),
-        f"Pointer lane: {point_line}", point_fix)
+    add(
+        "pointer",
+        "missing" if point_fix else ("warn" if "WARNING" in point_line else "ok"),
+        f"Pointer lane: {point_line}",
+        point_fix,
+    )
     add("voice", "missing" if voice_fix else "ok", f"Voice (speech-to-text): {voice_line}", voice_fix)
     plan_status = "missing" if plan_fix else ("warn" if "not found" in plan_line else "ok")
     add("chatgpt_plan", plan_status, f"ChatGPT plan: {plan_line}", plan_fix)

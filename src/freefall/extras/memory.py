@@ -186,6 +186,8 @@ def collect_mail(root: str | Path | None = None, limit: int = 120) -> list[Docum
             raw = path.read_bytes().decode("utf-8", errors="ignore")
         except OSError:
             continue
+        # Normalise CRLF so copied messages parse on Windows too.
+        raw = raw.replace("\r\n", "\n").replace("\r", "\n")
         # The first line is a byte count; headers follow, then the body.
         raw = raw.split("\n", 1)[1] if raw.split("\n", 1)[0].strip().isdigit() else raw
         head, _, body = raw.partition("\n\n")
