@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import callmode, failure, heartbeat, homework, memory, modes, ollama, watchme
+from . import callmode, failure, heartbeat, homework, memory, modes, ollama, watchme, workflows
 
 
 def _data_dir(args: argparse.Namespace) -> Path:
@@ -269,6 +269,66 @@ def cmd_control(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_workflow(args: argparse.Namespace) -> int:
+    folder = _data_dir(args)
+    action = args.workflow_cmd or "list"
+    try:
+        if action == "list":
+            names = workflows.names(folder)
+            if args.json:
+                _print_json({"workflows": [workflows.get(folder, name).as_dict() for name in names]})
+            elif not names:
+                print("No workflows saved yet. Use: freefall-extras workflow save NAME 'open \"Mail\"' ...")
+            else:
+                for name in names:
+                    wf = workflows.get(folder, name)
+                    uses = " (uses {value})" if wf.uses_value else ""
+                    print(f"{wf.name}: {len(wf.steps)} steps{uses}")
+            return 0
+        if action == "show":
+            wf = workflows.get(folder, args.name)
+            if wf is None:
+                print(f"error: no workflow named {args.name!r}", file=sys.stderr)
+                return 1
+            if args.json:
+                _print_json(wf.as_dict())
+            else:
+                print(wf.name + (" (uses {value})" if wf.uses_value else ""))
+                for n, step in enumerate(wf.steps, 1):
+                    print(f"  {n}. {step}")
+            return 0
+        if action == "delete":
+            removed = workflows.delete(folder, args.name)
+            if removed is None:
+                print(f"error: no workflow named {args.name!r}", file=sys.stderr)
+                return 1
+            print(f"Removed workflow {removed}")
+            return 0
+        if action == "save":
+            wf = workflows.save(folder, args.name, args.steps)
+            if args.json:
+                _print_json(wf.as_dict())
+            else:
+                print(f"Saved workflow {wf.name} with {len(wf.steps)} steps")
+            return 0
+        if action == "run":
+            wf = workflows.get(folder, args.name)
+            if wf is None:
+                print(f"error: no workflow named {args.name!r}", file=sys.stderr)
+                return 1
+            lines = workflows.render(wf, args.value or "")
+            if args.json:
+                _print_json({"name": wf.name, "lines": list(lines)})
+            else:
+                for line in lines:
+                    print(line)
+            return 0
+        raise ValueError(f"unknown workflow command: {action}")
+    except workflows.WorkflowError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="freefall-extras", description="Free extras for Freefall: local-only, no paid services."
@@ -343,6 +403,23 @@ def build_parser() -> argparse.ArgumentParser:
     ctrl.add_argument("--data-dir")
     ctrl.add_argument("--json", action="store_true")
     ctrl.set_defaults(func=cmd_control)
+
+    wf = sub.add_parser("workflow", help="save a named list of commands and run it with one value")
+    wf.add_argument("--data-dir")
+    wf.add_argument("--json", action="store_true")
+    wfs = wf.add_subparsers(dest="workflow_cmd")
+    wfs.add_parser("list", help="show saved workflows")
+    ws = wfs.add_parser("show", help="show one workflow")
+    ws.add_argument("name")
+    wd = wfs.add_parser("delete", help="delete one workflow")
+    wd.add_argument("name")
+    wsv = wfs.add_parser("save", help="save a workflow from one or more command lines")
+    wsv.add_argument("name")
+    wsv.add_argument("steps", nargs="+", help="command lines, e.g. 'open \"Mail\"' 'type \"Hi {value}\"'")
+    wr = wfs.add_parser("run", help="print the lines a workflow would run; nothing is run here")
+    wr.add_argument("name")
+    wr.add_argument("--value", default="", help="text to put in place of {value}")
+    wf.set_defaults(func=cmd_workflow)
 
     return parser
 
