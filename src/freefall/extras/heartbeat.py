@@ -1,9 +1,14 @@
 """Proactive heartbeat: speak only when something is worth interrupting for.
 
-It looks at a few local facts (frontmost app, battery, next calendar event)
-and returns at most one short line. Quiet hours, an allow-list and a cooldown
-keep it from becoming noise. All checks run on this Mac; nothing is sent to
-a model or a paid service.
+It looks at a few local facts (battery, next calendar event, unread mail) and
+returns at most one short line. Quiet hours, an allow-list and a cooldown keep
+it from becoming noise. All checks run on this Mac; nothing is sent to a model
+or a paid service.
+
+Only the battery is checked until you ask for more, because it is the one fact
+macOS gives without a permission prompt. Turning on meetings or mail makes
+macOS ask once if Freefall may control Calendar or Mail. Neither app is ever
+opened for this: while it is closed, its part of the check is skipped.
 """
 
 from __future__ import annotations
@@ -14,11 +19,13 @@ import re
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 FILE_NAME = "heartbeat.json"
+RULES_FILE = "heartbeat-rules.json"  # what you allowed; FILE_NAME is what was already said
 CATEGORIES = frozenset({"meetings", "battery", "mail"})
+DEFAULT_ONLY = ("battery",)
 MAX_REMEMBERED = 200
 
 
@@ -26,7 +33,6 @@ MAX_REMEMBERED = 200
 class Snapshot:
     """What the heartbeat knows right now. Every field is optional."""
 
-    frontmost_app: str = ""
     battery_percent: int | None = None
     charging: bool = False
     next_event_title: str = ""
@@ -41,7 +47,7 @@ class Rules:
 
     quiet_start: str = "22:00"
     quiet_end: str = "08:00"
-    only: tuple[str, ...] = ("meetings", "battery", "mail")
+    only: tuple[str, ...] = DEFAULT_ONLY  # empty: never speak
     meeting_minutes: int = 10
     low_battery: int = 20
     cooldown_minutes: int = 45
@@ -83,6 +89,39 @@ def _allowed(rules: Rules, category: str) -> bool:
     return "all" in rules.only or category in rules.only
 
 
+def _write_json(path: Path, data: dict) -> None:
+    """Replace `path` in one step, readable by the owner only."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def save_rules(rules: Rules, data_dir: str | Path) -> Path:
+    """Keep what the app's heartbeat may speak about; it reads this every check."""
+    path = Path(data_dir).expanduser() / RULES_FILE
+    _write_json(
+        path, {"version": 1, "only": list(rules.only), "quiet_start": rules.quiet_start, "quiet_end": rules.quiet_end}
+    )
+    return path
+
+
+def load_rules(data_dir: str | Path) -> Rules:
+    """The saved rules, or the battery-only default when none are saved or usable."""
+    try:
+        data = json.loads((Path(data_dir).expanduser() / RULES_FILE).read_text(encoding="utf-8"))
+        return Rules(
+            quiet_start=data["quiet_start"], quiet_end=data["quiet_end"], only=tuple(str(c) for c in data["only"])
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return Rules()
+
+
 @dataclass
 class Heartbeat:
     """Decide one message and remember what was already said."""
@@ -106,17 +145,8 @@ class Heartbeat:
         return {str(k): float(v) for k, v in sent.items() if isinstance(v, (int, float))}
 
     def _save(self) -> None:
-        path = Path(self.state_path)
         try:
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    json.dump({"version": 1, "sent": self._sent}, fh)
-                os.replace(tmp, path)
-            except BaseException:
-                Path(tmp).unlink(missing_ok=True)
-                raise
+            _write_json(Path(self.state_path), {"version": 1, "sent": self._sent})
         except OSError:
             pass  # a heartbeat that cannot save still answers; it just may repeat
 
@@ -175,10 +205,9 @@ def _run_quiet(args: list[str], timeout: float = 4.0) -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
-def frontmost_app() -> str:
-    """Name of the app in front, or empty when macOS will not say."""
-    script = 'tell application "System Events" to get name of first application process whose frontmost is true'
-    return _run_quiet(["osascript", "-e", script], timeout=3.0).strip()[:120]
+def _running(app: str) -> bool:
+    """Whether an app is open. AppleScript would open a closed one to ask it."""
+    return bool(_run_quiet(["pgrep", "-x", app]).strip())
 
 
 def battery() -> tuple[int | None, bool]:
@@ -194,26 +223,27 @@ def battery() -> tuple[int | None, bool]:
 
 
 def next_event(now: datetime | None = None) -> tuple[str, int | None, str]:
-    """Soonest calendar event in the next day: (title, minutes from now, start key)."""
+    """Soonest event in the next day while Calendar is open: (title, minutes from now, start key)."""
     now = now or datetime.now()
+    if not _running("Calendar"):
+        return "", None, ""
+    # The title comes last: it is the only part that can hold a "|".
     script = """
 set nowDate to current date
+set untilDate to nowDate + 1 * days
 set soonest to missing value
 set outText to ""
 tell application "Calendar"
   repeat with cal in calendars
     try
-      set evs to (every event of cal whose start date is greater than or equal to nowDate)
+      set evs to (every event of cal whose start date is greater than or equal to nowDate and start date is less than or equal to untilDate)
       repeat with ev in evs
         set sd to start date of ev
-        if sd is less than or equal to (nowDate + 1 * days) then
-          if soonest is missing value then
-            set soonest to sd
-            set outText to (summary of ev) & "|" & (round ((sd - nowDate) / 60)) & "|" & (sd as string)
-          else if sd is less than soonest then
-            set soonest to sd
-            set outText to (summary of ev) & "|" & (round ((sd - nowDate) / 60)) & "|" & (sd as string)
-          end if
+        if soonest is missing value or sd is less than soonest then
+          set t to summary of ev
+          if t is missing value then set t to "Untitled event"
+          set outText to ((round ((sd - nowDate) / 60)) as string) & "|" & (sd as string) & "|" & t
+          set soonest to sd
         end if
       end repeat
     end try
@@ -221,39 +251,40 @@ tell application "Calendar"
 end tell
 return outText
 """
-    out = _run_quiet(["osascript", "-e", script], timeout=8.0).strip()
-    if not out:
-        return "", None, ""
-    parts = out.split("|")
+    parts = _run_quiet(["osascript", "-e", script], timeout=8.0).strip().split("|", 2)
     if len(parts) != 3:
         return "", None, ""
-    title = parts[0].strip()[:120]
+    title = " ".join(parts[2].split())[:120]
     try:
-        minutes = max(0, int(float(parts[1].strip())))
+        minutes = max(0, int(float(parts[0].strip())))
     except ValueError:
-        minutes = None
+        return "", None, ""
     # The AppleScript date text is stable per event; include the day so a
     # meeting tomorrow is a new key.
-    start_key = parts[2].strip()[:120]
-    if not title or minutes is None:
+    start_key = parts[1].strip()[:120]
+    if not title:
         return "", None, ""
     return title, minutes, f"{start_key or now.date().isoformat()}"
 
 
-def collect() -> Snapshot:
-    """Read the facts the heartbeat uses; unreadable parts stay empty."""
-    title, minutes, start = next_event()
-    percent, charging = battery()
+def unread_mail() -> int | None:
+    """Unread messages in the inbox while Mail is open, or None when macOS will not say."""
+    if not _running("Mail"):
+        return None
+    out = _run_quiet(["osascript", "-e", 'tell application "Mail" to get unread count of inbox'], timeout=8.0).strip()
+    return int(out) if out.isdigit() else None
+
+
+def collect(only: tuple[str, ...] = DEFAULT_ONLY) -> Snapshot:
+    """Read only the facts the rules allow; unreadable parts stay empty."""
+    want = CATEGORIES if "all" in only else frozenset(only)
+    percent, charging = battery() if "battery" in want else (None, False)
+    title, minutes, start = next_event() if "meetings" in want else ("", None, "")
     return Snapshot(
-        frontmost_app=frontmost_app(),
         battery_percent=percent,
         charging=charging,
         next_event_title=title,
         next_event_minutes=minutes,
         next_event_start=start,
+        unread_mail=unread_mail() if "mail" in want else None,
     )
-
-
-def next_check(snapshot: Snapshot, now: datetime) -> datetime:
-    """When the next check is useful: soon events sooner, otherwise a minute."""
-    return now + timedelta(seconds=60)

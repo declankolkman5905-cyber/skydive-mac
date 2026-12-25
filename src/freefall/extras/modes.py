@@ -29,7 +29,6 @@ class Mode:
     hud_color: str
     actions: tuple[str, ...] = ()
     quiet_hours: tuple[str, str] | None = None
-    blocklist: tuple[str, ...] = ()
 
 
 MODES: dict[str, Mode] = {
@@ -45,27 +44,25 @@ MODES: dict[str, Mode] = {
         key="suit",
         title="Suit up",
         phrases=("suit up", "suit mode", "morning mode", "start my day"),
-        say="Suiting up. Here is your morning brief.",
+        say="Suiting up. Opening Calendar and Mail.",
         hud_color="#E6B422",
-        actions=('say "Suiting up. Here is your morning brief."', 'open "Calendar"', 'open "Mail"'),
+        actions=('open "Calendar"', 'open "Mail"'),
     ),
     "study": Mode(
         key="study",
         title="Study mode",
         phrases=("study mode", "start study mode", "focus mode", "study"),
-        say="Study mode on. I will keep things quiet until your timer ends.",
+        say="Study mode on. I will not speak up on my own until you say stand down.",
         hud_color="#5B8DEF",
-        actions=('say "Study mode on. I will keep things quiet."', 'open "Notes"'),
-        quiet_hours=("08:00", "23:59"),
-        blocklist=("Mail", "Messages", "Slack", "Discord"),
+        actions=('open "Notes"',),
+        quiet_hours=("00:00", "23:59"),
     ),
     "red_alert": Mode(
         key="red_alert",
         title="Red alert",
         phrases=("red alert", "red alert mode", "alert mode", "emergency mode"),
-        say="Red alert. I will read urgent messages only.",
+        say="Red alert. Say stand down to end it.",
         hud_color="#FF3B30",
-        actions=('say "Red alert. I will read urgent messages only."',),
     ),
 }
 
@@ -87,8 +84,7 @@ def match(text: str) -> Mode | None:
 
 def plan(mode: Mode) -> dict:
     """The plan the app can run: speech line, HUD colour, action lines and rules."""
-    say_line = f"say {quote(mode.say)}"
-    lines = [say_line, *[line for line in mode.actions if line != say_line]]
+    lines = [f"say {quote(mode.say)}", *mode.actions]
     for line in lines:
         if parse_line(line, width=1000, height=1000) is None:
             raise ValueError(f"mode {mode.key}: command line is not valid: {line!r}")
@@ -103,8 +99,6 @@ def plan(mode: Mode) -> dict:
     }
     if mode.quiet_hours:
         out["quiet_hours"] = list(mode.quiet_hours)
-    if mode.blocklist:
-        out["blocklist"] = list(mode.blocklist)
     return out
 
 

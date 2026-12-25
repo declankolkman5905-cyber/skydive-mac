@@ -107,46 +107,28 @@ def test_a_damaged_file_is_reported_and_never_runs(tmp_path):
         workflows.get(tmp_path, "x")
 
 
-def test_voice_match_reads_save_list_delete_and_run(tmp_path):
+def test_voice_match_reads_save_list_delete_and_run():
     save = voice.match('save workflow mail ["open \\"Mail\\"", "type \\"Hi {value}\\""]')
-    assert save is not None and save.kind == "brief"  # the session's call_reply hook
-    packed = voice._unpack(save.name)
-    assert packed is not None and (packed.kind, packed.op, packed.name) == ("workflow", "save", "mail")
-    assert packed.steps == ('open "Mail"', 'type "Hi {value}"')
+    assert save is not None and (save.kind, save.op, save.name) == ("workflow", "save", "mail")
+    assert save.steps == ('open "Mail"', 'type "Hi {value}"')
     listed = voice.match("list workflows")
-    assert listed is not None and voice._unpack(listed.name).op == "list"
+    assert listed is not None and (listed.kind, listed.op) == ("workflow", "list")
     deleted = voice.match("delete workflow mail")
-    assert deleted is not None and (voice._unpack(deleted.name).op, voice._unpack(deleted.name).name) == (
-        "delete",
-        "mail",
-    )
+    assert deleted is not None and (deleted.op, deleted.name) == ("delete", "mail")
     run = voice.match("run workflow mail with Maya Smith")
-    assert run is not None and (
-        voice._unpack(run.name).op,
-        voice._unpack(run.name).name,
-        voice._unpack(run.name).value,
-    ) == (
-        "run",
-        "mail",
-        "Maya Smith",
-    )
+    assert run is not None and (run.op, run.name, run.value) == ("run", "mail", "Maya Smith")
     plain = voice.match("run workflow mail")
-    assert plain is not None and voice._unpack(plain.name).value == ""
+    assert plain is not None and plain.value == ""
     # a malformed save or an unusable name falls through to the planner instead of crashing
     assert voice.match("save workflow mail not-json") is None
     assert voice.match("run workflow two words") is None
-    # a spoken call name that only looks like a packed request stays an ordinary call
-    still_call = voice.match("call work~home")
-    assert still_call is not None and still_call.kind == "call" and still_call.name == "work~home"
-    say, lines = voice.call_reply("workflow~abc", tmp_path, brief_fn=lambda n, d: "")
-    assert "Calling workflow~abc" in say and lines == ('open "FaceTime"',)
 
 
 def test_voice_reply_saves_runs_lists_and_deletes(tmp_path):
     def reply(text):
         request = voice.match(text)
-        assert request is not None
-        return voice.call_reply(request.name, tmp_path)
+        assert request is not None and request.kind == "workflow"
+        return voice.workflow_reply(request, tmp_path)
 
     say, lines = reply('save workflow mail ["open \\"Mail\\"", "type \\"Hi {value}\\""]')
     assert "Saved workflow mail with 2 steps" in say and lines == ()

@@ -16,7 +16,6 @@ from urllib.parse import quote
 from . import memory, ollama
 
 MAX_NAME = 80
-_SAFE_NAME = re.compile(r"[^A-Za-z0-9 .'-]")
 _SAFE_TARGET = re.compile(r"^[+0-9A-Za-z@._-]{3,120}$")
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
@@ -52,13 +51,13 @@ def facetime_url(target: str | None) -> str:
 
 def contact_target(name: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> str | None:
     """First phone number or email for `name` in Contacts, if macOS allows it."""
-    safe = _SAFE_NAME.sub("", clean_name(name)).strip()
-    if not safe:
-        return None
-    escaped = safe.replace('"', "")
-    script = f"""
+    # The name is an argument, never part of the script, so any alphabet works
+    # and no name can add a command.
+    script = """
+on run argv
+set wanted to item 1 of argv
 tell application "Contacts"
-  set matches to (every person whose name contains "{escaped}")
+  set matches to (every person whose name contains wanted)
   repeat with p in matches
     try
       set v to value of first phone of p
@@ -71,9 +70,11 @@ tell application "Contacts"
   end repeat
 end tell
 return ""
+end run
 """
+    args = ["osascript", "-e", script, "--", clean_name(name)]
     try:
-        result = run(["osascript", "-e", script], capture_output=True, text=True, timeout=6.0, check=False)
+        result = run(args, capture_output=True, text=True, timeout=6.0, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     if result.returncode != 0:

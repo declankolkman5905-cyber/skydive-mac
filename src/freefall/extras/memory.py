@@ -7,6 +7,7 @@ come only from Ollama on localhost; no cloud provider or key is used.
 
 from __future__ import annotations
 
+import html
 import json
 import math
 import os
@@ -17,6 +18,8 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 
 from . import ollama
@@ -133,38 +136,42 @@ def _run_quiet(args: list[str], timeout: float) -> str:
 
 _TAGS = re.compile(r"<[^>]+>")
 _SCRIPT = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.I | re.S)
+# ASCII's own separators: unlike "|" or a line break, no note can hold them.
+_UNIT, _RECORD = "\x1f", "\x1e"
+
+
+def _plain(markup: str) -> str:
+    """The words of an HTML text, on one line."""
+    return " ".join(html.unescape(_TAGS.sub(" ", _SCRIPT.sub(" ", markup))).split())
 
 
 def collect_notes() -> list[Document]:
-    """Notes from the macOS Notes app, read with AppleScript on this Mac."""
+    """Notes from the macOS Notes app, read with AppleScript on this Mac. Locked notes are left out."""
     script = """
+set unitMark to character id 31
+set recordMark to character id 30
 set output to ""
+set counted to 0
 tell application "Notes"
-  set countNotes to 0
   repeat with n in notes
+    if counted is greater than or equal to 300 then exit repeat
     try
-      if countNotes < 300 then
-        set output to output & "NOTE|" & (name of n) & "|" & (body of n) & linefeed
-        set countNotes to countNotes + 1
+      if not (password protected of n) then
+        set output to output & (name of n) & unitMark & (body of n) & recordMark
+        set counted to counted + 1
       end if
     end try
   end repeat
 end tell
 return output
 """
-    out = _run_quiet(["osascript", "-e", script], timeout=20.0)
+    out = _run_quiet(["osascript", "-e", script], timeout=60.0)
     docs: list[Document] = []
-    for line in out.splitlines():
-        if not line.startswith("NOTE|"):
-            continue
-        parts = line.split("|", 2)
-        if len(parts) != 3:
-            continue
-        title = parts[1].strip()[:200] or "Note"
-        body = _TAGS.sub(" ", _SCRIPT.sub(" ", parts[2]))
-        body = re.sub(r"\s+", " ", body).strip()
-        if body:
-            docs.append(Document("notes", title, body[:120_000]))
+    for record in out.split(_RECORD):
+        title, mark, body = record.partition(_UNIT)
+        text = _plain(body)
+        if mark and text:
+            docs.append(Document("notes", " ".join(title.split())[:200] or "Note", text[:120_000]))
     return docs
 
 
@@ -183,25 +190,20 @@ def collect_mail(root: str | Path | None = None, limit: int = 120) -> list[Docum
         try:
             if path.stat().st_size > 2_000_000:
                 continue
-            raw = path.read_bytes().decode("utf-8", errors="ignore")
-        except OSError:
+            raw = path.read_bytes()
+            # The first line is the message's size in bytes; Mail's own notes follow the message.
+            size, _, rest = raw.partition(b"\n")
+            if size.strip().isdigit():
+                raw = rest[: int(size)]
+            message = BytesParser(policy=policy.default).parsebytes(raw)
+            subject, sender = str(message["subject"] or ""), str(message["from"] or "")
+            part = message.get_body(preferencelist=("plain", "html"))
+            text = part.get_content() if part is not None else ""
+            text = _plain(text) if part is not None and part.get_content_subtype() == "html" else " ".join(text.split())
+        except Exception:  # real mailboxes hold broken messages of every kind
             continue
-        # Normalise CRLF so copied messages parse on Windows too.
-        raw = raw.replace("\r\n", "\n").replace("\r", "\n")
-        # The first line is a byte count; headers follow, then the body.
-        raw = raw.split("\n", 1)[1] if raw.split("\n", 1)[0].strip().isdigit() else raw
-        head, _, body = raw.partition("\n\n")
-        subject = ""
-        sender = ""
-        for line in head.splitlines():
-            if line.casefold().startswith("subject:"):
-                subject = line.split(":", 1)[1].strip()
-            elif line.casefold().startswith("from:"):
-                sender = line.split(":", 1)[1].strip()
-        text = _TAGS.sub(" ", _SCRIPT.sub(" ", body))
-        text = re.sub(r"\s+", " ", text).strip()
         if text:
-            title = subject[:200] or "Email"
+            title = " ".join(subject.split())[:200] or "Email"
             if sender:
                 text = f"From: {sender[:120]}\n{text}"
             docs.append(Document("mail", title, text[:120_000]))
@@ -209,7 +211,7 @@ def collect_mail(root: str | Path | None = None, limit: int = 120) -> list[Docum
 
 
 def collect_safari(bookmarks: str | Path | None = None, cloud_tabs: str | Path | None = None) -> list[Document]:
-    """Safari tabs and bookmarks (Reading List, Favorites, iCloud Tabs)."""
+    """Safari bookmarks (Favorites, folders, Reading List) and iCloud Tabs."""
     docs: list[Document] = []
     plist_path = Path(bookmarks).expanduser() if bookmarks else Path.home() / "Library" / "Safari" / "Bookmarks.plist"
     try:
@@ -217,31 +219,37 @@ def collect_safari(bookmarks: str | Path | None = None, cloud_tabs: str | Path |
     except (OSError, plistlib.InvalidFileException, ValueError):
         data = None
 
-    def walk(node, folder: str = "") -> None:
+    def walk(node) -> None:
         if not isinstance(node, dict):
             return
         kind = node.get("WebBookmarkType")
-        title = str(node.get("URIDictionary", {}).get("title") or node.get("Title") or "").strip()
+        names, reading = node.get("URIDictionary"), node.get("ReadingList")
+        title = str((names.get("title") if isinstance(names, dict) else "") or node.get("Title") or "").strip()
         if kind == "WebBookmarkTypeLeaf" and isinstance(node.get("URLString"), str):
             url = node["URLString"]
             if url.startswith(("http://", "https://")):
-                text = f"{title}\n{url}" if title else url
+                preview = str(reading.get("PreviewText") or "") if isinstance(reading, dict) else ""
+                text = "\n".join(part for part in (title, url, preview.strip()) if part)
                 docs.append(Document("safari", title[:200] or url[:200], text))
             return
         children = node.get("Children")
         if isinstance(children, list):
-            name = str(node.get("Title") or folder)
             for child in children:
-                walk(child, name)
+                walk(child)
 
-    if isinstance(data, dict):
-        walk(data.get("Root"))
-        reading = data.get("ReadingList")
-        if isinstance(reading, dict):
-            walk(reading)
+    walk(data)  # the file itself is the root folder; Reading List is one of its folders
 
-    tabs_path = Path(cloud_tabs).expanduser() if cloud_tabs else Path.home() / "Library" / "Safari" / "CloudTabs.db"
-    if tabs_path.is_file():
+    library = Path.home() / "Library"
+    places = (
+        [Path(cloud_tabs).expanduser()]
+        if cloud_tabs
+        else [  # newer macOS first
+            library / "Containers/com.apple.Safari/Data/Library/Safari/CloudTabs.db",
+            library / "Safari/CloudTabs.db",
+        ]
+    )
+    tabs_path = next((p for p in places if p.is_file()), None)
+    if tabs_path is not None:
         try:
             uri = f"file:{tabs_path}?mode=ro"
             with sqlite3.connect(uri, uri=True, timeout=2.0) as db:

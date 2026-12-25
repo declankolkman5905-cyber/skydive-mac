@@ -20,8 +20,7 @@ def test_plan_has_hud_colour_and_valid_command_lines():
     assert 'open "Calendar"' in plan["actions"]
     assert all(line.startswith(("say ", "open ")) for line in plan["actions"])
     study = modes.plan(modes.MODES["study"])
-    assert study["quiet_hours"] == ["08:00", "23:59"]
-    assert "Mail" in study["blocklist"]
+    assert study["quiet_hours"] == ["00:00", "23:59"]  # "until you say stand down" holds at night too
     red = modes.plan(modes.MODES["red_alert"])
     assert red["hud_color"] == "#FF3B30"
 
@@ -44,6 +43,7 @@ def test_every_mode_plan_is_valid():
     for mode in modes.MODES.values():
         plan = modes.plan(mode)
         assert plan["mode"] == mode.key
+        assert [line for line in plan["actions"] if line.startswith("say ")] == plan["actions"][:1]  # said once
         assert plan["say"]
         with pytest.raises(ValueError):
             modes.plan(modes.Mode("bad", "Bad", (), 'say "x" bad', "#000000", ("not a command !!!",)))

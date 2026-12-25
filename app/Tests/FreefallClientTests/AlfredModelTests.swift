@@ -70,12 +70,14 @@ import Testing
         model.tick(now: 240)
         #expect(model.state == .sipping)
 
-        model.speak("At once.")
+        model.speak("At once.", now: 240)
         #expect(model.state == .talking)
         #expect(model.answerText == "At once.")
 
         let talkEnd = 240 + AlfredModel.talkDuration(for: "At once.")
         let cardEnd = 240 + AlfredModel.cardDuration(for: "At once.")
+        model.tick(now: talkEnd)
+        #expect(model.state == .idle)
         model.tick(now: cardEnd)
         #expect(model.state == .idle)
         #expect(model.answerText == nil)

@@ -31,6 +31,19 @@ def test_clicks_become_press_steps_and_unknown_controls_become_plan():
     assert routine.steps[0].action == "press" and routine.steps[0].label == "Save"
 
 
+def test_the_routine_targets_the_app_that_was_clicked_not_the_terminal():
+    def click(app, label="OK"):
+        return {"action": "press", "role": "AXButton", "label": label, "app": app}
+
+    events = [click("Terminal"), click("Preview", "Save"), click("Finder"), click("Preview", "Export")]
+    kept, target = watchme.one_app(events, teacher="Terminal")
+    assert target == "Preview" and [e["label"] for e in kept] == ["Save", "Export"]
+    routine = watchme.routine_from_events(kept, "Invoices", target=target)
+    assert routine.target == "Preview" and len(routine.steps) == 2
+    assert watchme.one_app([click("Terminal")], teacher="Terminal")[1] == "Terminal"
+    assert watchme.one_app([{"action": "plan"}], teacher="Terminal") == ([{"action": "plan"}], "")
+
+
 def test_empty_or_too_long_recordings_and_bad_names_are_refused():
     with pytest.raises(watchme.WatchError, match="nothing was recorded"):
         watchme.routine_from_events([], "Empty")

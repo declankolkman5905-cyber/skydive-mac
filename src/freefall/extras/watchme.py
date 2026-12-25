@@ -12,6 +12,7 @@ import json
 import os
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,17 @@ def routine_from_events(
         return Routine.read({"request": req, "target": tgt, "steps": steps})
     except RoutineError as exc:
         raise WatchError(str(exc)) from None
+
+
+def one_app(events: list[dict[str, Any]], teacher: str = "") -> tuple[list[dict[str, Any]], str]:
+    """The clicks in the app that got most of them, and that app's name.
+
+    A routine replays in one app only. Clicks on `teacher`, the terminal that
+    started the recording, count only when nothing else was clicked.
+    """
+    apps = Counter(str(e["app"]) for e in events if e.get("app"))
+    target = next((app for app, _ in apps.most_common() if app != teacher), teacher if apps[teacher] else "")
+    return ([e for e in events if e.get("app") == target], target) if target else (events, "")
 
 
 def _read(path: Path) -> list[dict[str, Any]]:
@@ -165,9 +177,9 @@ def delete(data_dir: str | Path, name: str) -> str | None:
 
 
 def record(duration_s: float = 20.0) -> tuple[list[dict[str, Any]], str]:
-    """Watch clicks for a few seconds on this Mac; returns (events, front app).
+    """Watch clicks for a few seconds on this Mac; returns (events, app clicked in).
 
-    Needs Accessibility (or Input Monitoring). Only the element's role and
+    Needs Accessibility (or Input Monitoring). Only the element's app, role and
     label are read; its value (typed text) is never recorded.
     """
     if duration_s <= 0 or duration_s > 600:
@@ -179,19 +191,31 @@ def record(duration_s: float = 20.0) -> tuple[list[dict[str, Any]], str]:
             AXUIElementCopyAttributeValue,
             AXUIElementCopyElementAtPosition,
             AXUIElementCreateSystemWide,
+            AXUIElementGetPid,
         )
     except Exception:
         raise WatchError("watching clicks needs macOS with PyObjC installed") from None
 
     events: list[dict[str, Any]] = []
-    target = ""
+    teacher = ""  # the app in front now is the terminal this was typed in
     try:
         from AppKit import NSWorkspace
 
         app = NSWorkspace.sharedWorkspace().frontmostApplication()
-        target = str(app.localizedName() or "") if app is not None else ""
+        teacher = str(app.localizedName() or "") if app is not None else ""
     except Exception:
-        target = ""
+        pass
+
+    def owner(element: Any) -> str:
+        """Name of the app a control belongs to."""
+        try:
+            from AppKit import NSRunningApplication
+
+            err, pid = AXUIElementGetPid(element, None)
+            app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid) if err == 0 else None
+            return str(app.localizedName() or "") if app is not None else ""
+        except Exception:
+            return ""
 
     def attr(element: Any, name: str) -> Any:
         try:
@@ -208,15 +232,16 @@ def record(duration_s: float = 20.0) -> tuple[list[dict[str, Any]], str]:
             if err != 0 or element is None:
                 events.append({"action": "plan"})
                 return event
+            app = owner(element)
             role = str(attr(element, "AXRole") or "")
             title = attr(element, "AXTitle")
             desc = attr(element, "AXDescription")
             label = title if isinstance(title, str) and title.strip() else desc if isinstance(desc, str) else ""
             label = " ".join(label.split())[:200]
             if role in ACTIONABLE and label:
-                events.append({"action": "press", "role": role, "label": label})
+                events.append({"action": "press", "role": role, "label": label, "app": app})
             else:
-                events.append({"action": "plan"})
+                events.append({"action": "plan", "app": app})
         except Exception:
             events.append({"action": "plan"})
         return event
@@ -245,4 +270,4 @@ def record(duration_s: float = 20.0) -> tuple[list[dict[str, Any]], str]:
             CoreFoundation.CFMachPortInvalidate(tap)
         except Exception:
             pass
-    return events, target
+    return one_app(events, teacher)

@@ -556,13 +556,9 @@ class Session:
         )
         await self.emit("computer.label.updated", label=self.status)
         # The Mac app's owner session runs the free local heartbeat in the
-        # background. It reads only local facts and respects quiet hours.
-        wants_heartbeat = getattr(self.cfg, "heartbeat", None)
-        if wants_heartbeat is None:
-            wants_heartbeat = (
-                self.owner and "routines" in self.capabilities and resolve_platform(self.platform) == "macos"
-            )
-        if wants_heartbeat:
+        # background. It reads only the local facts you allowed (the battery
+        # unless you ask for more) and respects quiet hours.
+        if self.owner and "routines" in self.capabilities and resolve_platform(self.platform) == "macos":
             self.start_heartbeat()
         if self.warming is None and split_spec(self.cfg.provider)[0] in WARM_VENDORS:
             self.warming = asyncio.create_task(self.warm_provider())
@@ -1480,7 +1476,7 @@ class Session:
         return self.describe(t)
 
     async def run_voice(self, t, request, decider=None):
-        """Say and do one local extra request: mode, memory, brief or call."""
+        """Say and do one local extra request: mode, memory, brief, call or workflow."""
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.publish_tasks()
@@ -1495,6 +1491,8 @@ class Session:
                     lines = extras_voice.mode_actions(mode)
                 elif request.kind == "memory":
                     say_text = await asyncio.to_thread(extras_voice.answer_memory, request.query, self.extras_dir)
+                elif request.kind == "workflow":
+                    say_text, lines = await asyncio.to_thread(extras_voice.workflow_reply, request, self.extras_dir)
                 elif request.kind in ("brief", "call"):
                     say_text, lines = await asyncio.to_thread(
                         extras_voice.call_reply, request.name, self.extras_dir, dial=request.kind == "call"
@@ -1567,16 +1565,17 @@ class Session:
     async def heartbeat_loop(self):
         from ..extras import heartbeat as heartbeat_mod
 
-        interval = max(1.0, float(getattr(self.cfg, "heartbeat_interval_s", 60)))
         beat = heartbeat_mod.Heartbeat(state_path=Path(self.extras_dir) / heartbeat_mod.FILE_NAME)
         while True:
             try:
+                # Read again every time, so `freefall-extras heartbeat` works at once.
+                beat.rules = heartbeat_mod.load_rules(self.extras_dir)
                 await self.heartbeat_tick(heartbeat=beat)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # a failed local check must not end the session
                 log(f"heartbeat: {type(exc).__name__}")
-            await asyncio.sleep(interval)
+            await asyncio.sleep(60)
 
     async def heartbeat_tick(self, *, now=None, snapshot=None, heartbeat=None):
         """One local heartbeat check; the current mode's quiet hours win."""
@@ -1586,8 +1585,13 @@ class Session:
         mode = extras_modes.current(self.extras_dir)
         if mode.quiet_hours and heartbeat_mod.in_quiet_hours(now, *mode.quiet_hours):
             return None
-        beat = heartbeat or heartbeat_mod.Heartbeat(state_path=Path(self.extras_dir) / heartbeat_mod.FILE_NAME)
-        snap = snapshot if snapshot is not None else await asyncio.to_thread(heartbeat_mod.collect)
+        beat = heartbeat or heartbeat_mod.Heartbeat(
+            heartbeat_mod.load_rules(self.extras_dir), Path(self.extras_dir) / heartbeat_mod.FILE_NAME
+        )
+        rules = beat.rules
+        if not rules.only or heartbeat_mod.in_quiet_hours(now, rules.quiet_start, rules.quiet_end):
+            return None  # nothing may be said, so nothing is read either
+        snap = snapshot if snapshot is not None else await asyncio.to_thread(heartbeat_mod.collect, rules.only)
         message = beat.check(snap, now)
         if message:
             await self.emit("say", text=message)

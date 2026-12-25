@@ -46,45 +46,53 @@ def cmd_mode(args: argparse.Namespace) -> int:
 
 
 def cmd_heartbeat(args: argparse.Namespace) -> int:
+    folder = _data_dir(args)
+    saved = heartbeat.load_rules(folder)
     try:
-        only = (
-            tuple(part.strip() for part in args.allow.split(",") if part.strip())
-            if args.allow
-            else ("meetings", "battery", "mail")
-        )
-        quiet_start, quiet_end = heartbeat.Rules().quiet_start, heartbeat.Rules().quiet_end
+        only = tuple(part.strip() for part in args.allow.split(",") if part.strip()) if args.allow else saved.only
+        quiet_start, quiet_end = saved.quiet_start, saved.quiet_end
         if args.quiet:
             a, _, b = args.quiet.partition("-")
             quiet_start, quiet_end = a.strip(), b.strip()
-        rules = heartbeat.Rules(quiet_start=quiet_start, quiet_end=quiet_end, only=only)
+        rules = heartbeat.Rules(quiet_start=quiet_start, quiet_end=quiet_end, only=() if args.off else only)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    beater = heartbeat.Heartbeat(rules, _data_dir(args) / heartbeat.FILE_NAME)
+    if args.save or args.off:
+        heartbeat.save_rules(rules, folder)
+        if not rules.only:
+            print("Heartbeat is off. Turn it on again with: heartbeat --allow battery --save")
+            return 0
+        print(f"Freefall may now speak about: {', '.join(rules.only)} (quiet {quiet_start} to {quiet_end}).")
+        if set(rules.only) & {"meetings", "mail", "all"}:
+            print(
+                "macOS asks once if Freefall may control Calendar or Mail. Keep that app open; Freefall never opens it."
+            )
+        return 0
+    beater = heartbeat.Heartbeat(rules, folder / heartbeat.FILE_NAME)
     if args.watch:
         if args.watch < 5:
             print("error: --watch needs at least 5 seconds", file=sys.stderr)
             return 2
         try:
             while True:
-                snapshot = heartbeat.collect()
-                message = beater.check(snapshot, datetime.now())
+                message = beater.check(heartbeat.collect(rules.only), datetime.now())
                 if message:
                     print(message, flush=True)
                 time.sleep(args.watch)
         except KeyboardInterrupt:
             return 0
-    snapshot = heartbeat.collect()
+    snapshot = heartbeat.collect(rules.only)
     message = beater.check(snapshot, datetime.now())
     if args.json:
         _print_json(
             {
                 "message": message,
-                "frontmost_app": snapshot.frontmost_app,
                 "battery_percent": snapshot.battery_percent,
                 "charging": snapshot.charging,
                 "next_event": snapshot.next_event_title or None,
                 "next_event_minutes": snapshot.next_event_minutes,
+                "unread_mail": snapshot.unread_mail,
                 "rules": {"only": list(rules.only), "quiet": [rules.quiet_start, rules.quiet_end]},
             }
         )
@@ -157,6 +165,11 @@ def cmd_memory(args: argparse.Namespace) -> int:
                 print(f"Indexed {len(docs)} documents into {index['count']} chunks at {info['path']}")
                 for source, count in sorted(sources.items()):
                     print(f"  {source}: {count}")
+                empty = [source for source in include if source not in sources]
+                if empty:
+                    print(f"Nothing came from: {', '.join(empty)}. macOS may be blocking it: in System Settings >")
+                    print("Privacy & Security, allow this terminal under Full Disk Access (mail, safari) or")
+                    print("Automation (notes), then index again.")
             return 0
         if action == "search":
             index = memory.load_index(folder)
@@ -212,7 +225,10 @@ def cmd_routine(args: argparse.Namespace) -> int:
             print(f"Removed routine {removed}")
             return 0
         if action == "teach":
+            print(f"Watching clicks for {args.seconds:g} seconds. Switch to the app and show me.", file=sys.stderr)
             events, target = watchme.record(args.seconds)
+            if events and not (args.target or target):
+                raise watchme.WatchError("could not tell which app you clicked in; add --target 'App name'")
             routine = watchme.routine_from_events(
                 events, args.name, request=args.request or "", target=args.target or target
             )
@@ -341,9 +357,15 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--json", action="store_true")
     mode.set_defaults(func=cmd_mode)
 
-    beat = sub.add_parser("heartbeat", help="proactive check: meetings, battery, unread mail")
-    beat.add_argument("--allow", help="comma list of meetings,battery,mail or all")
+    beat = sub.add_parser("heartbeat", help="proactive check: battery, and meetings or unread mail if you allow them")
+    beat.add_argument(
+        "--allow", help="comma list of battery,meetings,mail or all (default: what you saved, or battery)"
+    )
     beat.add_argument("--quiet", metavar="HH:MM-HH:MM", help="quiet hours (default 22:00-08:00)")
+    beat.add_argument(
+        "--save", action="store_true", help="keep --allow and --quiet for the app instead of checking now"
+    )
+    beat.add_argument("--off", action="store_true", help="the app says nothing on its own")
     beat.add_argument("--watch", type=int, metavar="SECONDS", help="keep checking every SECONDS")
     beat.add_argument("--data-dir")
     beat.add_argument("--json", action="store_true")

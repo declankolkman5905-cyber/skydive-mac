@@ -3,6 +3,7 @@
 import json
 import plistlib
 import sqlite3
+from email.message import EmailMessage
 
 import pytest
 
@@ -48,54 +49,59 @@ def test_collect_documents_reads_text_files_only(tmp_path):
     assert memory.collect_documents(tmp_path / "missing") == []
 
 
-def test_collect_notes_strips_markup(monkeypatch):
-    monkeypatch.setattr(memory, "_run_quiet", lambda args, timeout: "NOTE|Ideas|<div>Buy <b>milk</b></div>\n")
+def test_collect_notes_keeps_every_line_of_a_note(monkeypatch):
+    # What Notes returns: one HTML <div> per line, with line breaks between them.
+    body = "<div><b>Ideas | plans</b></div>\n<div>Buy milk &amp; eggs</div>\n<div><br></div>\n<div>Call Sam</div>\n"
+    out = f"Ideas | plans\x1f{body}\x1eTrip\x1f<div>Pack the tent</div>\x1eEmpty\x1f<div><br></div>\x1e\n"
+    monkeypatch.setattr(memory, "_run_quiet", lambda args, timeout: out)
     docs = memory.collect_notes()
-    assert len(docs) == 1 and docs[0].title == "Ideas" and "Buy" in docs[0].text and "milk" in docs[0].text
-    assert "<" not in docs[0].text
+    assert [(d.title, d.text) for d in docs] == [
+        ("Ideas | plans", "Ideas | plans Buy milk & eggs Call Sam"),
+        ("Trip", "Pack the tent"),
+    ]
 
 
-def test_collect_mail_reads_emlx(tmp_path):
-    mail = tmp_path / "Mail"
-    mail.mkdir()
-    body = "500\nSubject: Hello there\nFrom: Sam <sam@example.com>\n\nHi <b>friend</b>\n"
-    (mail / "1.emlx").write_text(body, encoding="utf-8")
-    docs = memory.collect_mail(mail)
-    assert len(docs) == 1
-    assert docs[0].title == "Hello there"
-    assert docs[0].source == "mail"
-    assert "From: Sam <sam@example.com>" in docs[0].text and "Hi friend" in docs[0].text
+def _emlx(path, message: bytes):
+    # Mail's format: the size of the message, the message, then Mail's own property list.
+    path.write_bytes(b"%d\n" % len(message) + message + b'<?xml version="1.0"?><plist><dict/></plist>\n')
+
+
+def test_collect_mail_decodes_real_messages(tmp_path):
+    plain = EmailMessage()
+    plain["Subject"], plain["From"] = "Café à midi", "Zoë <zoe@example.com>"
+    plain.set_content("See you at the café 😀\n", cte="base64")
+    plain.add_alternative("<p>See you at the <b>café</b></p>", subtype="html")
+    _emlx(tmp_path / "1.emlx", plain.as_bytes())
+    markup = EmailMessage()
+    markup["Subject"], markup["From"] = "Hello there", "Sam <sam@example.com>"
+    markup.set_content("<style>p{}</style><p>Hi <b>friend</b> &amp; all</p>", subtype="html")
+    _emlx(tmp_path / "2.emlx", markup.as_bytes())
+    (tmp_path / "3.emlx").write_bytes(b"30\nContent-Type: text/plain; charset=nonsense\n\n\xff\xfe")
+    docs = {d.title: d for d in memory.collect_mail(tmp_path)}
+    assert "See you at the café 😀" in docs["Café à midi"].text  # not base64, not =?utf-8?...
+    assert docs["Café à midi"].text.startswith("From: Zoë <zoe@example.com>\n")
+    assert docs["Hello there"].text.endswith("\nHi friend & all")
+    assert all("plist" not in d.text for d in docs.values()) and docs["Hello there"].source == "mail"
 
 
 def test_collect_safari_bookmarks_and_cloud_tabs(tmp_path):
-    bookmarks = {
-        "Root": {
-            "Title": "Bookmarks",
-            "Children": [
-                {
-                    "WebBookmarkType": "WebBookmarkTypeLeaf",
-                    "URLString": "https://example.com/tax",
-                    "URIDictionary": {"title": "Tax page"},
-                },
-                {
-                    "WebBookmarkType": "WebBookmarkTypeList",
-                    "Title": "Work",
-                    "Children": [
-                        {
-                            "WebBookmarkType": "WebBookmarkTypeLeaf",
-                            "URLString": "https://example.org/a",
-                            "URIDictionary": {"title": "Work page"},
-                        },
-                    ],
-                },
-                {
-                    "WebBookmarkType": "WebBookmarkTypeLeaf",
-                    "URLString": "javascript:alert(1)",
-                    "URIDictionary": {"title": "Bad"},
-                },
-            ],
-        }
-    }
+    def leaf(title, url, **more):
+        return {"WebBookmarkType": "WebBookmarkTypeLeaf", "URLString": url, "URIDictionary": {"title": title}, **more}
+
+    def folder(title, *children):
+        return {"WebBookmarkType": "WebBookmarkTypeList", "Title": title, "Children": list(children)}
+
+    # Safari's own layout: the file is the root folder, and Reading List is a folder in it.
+    bookmarks = folder(
+        "",
+        {"WebBookmarkType": "WebBookmarkTypeProxy", "Title": "History", "WebBookmarkIdentifier": "History"},
+        folder("BookmarksBar", leaf("Tax page", "https://example.com/tax"), leaf("Bad", "javascript:alert(1)")),
+        folder("BookmarksMenu", folder("Work", leaf("Work page", "https://example.org/a"))),
+        folder(
+            "com.apple.ReadingList",
+            leaf("Long read", "https://example.net/r", ReadingList={"PreviewText": "How tents are made"}),
+        ),
+    )
     plist = tmp_path / "Bookmarks.plist"
     plist.write_bytes(plistlib.dumps(bookmarks))
     tabs = tmp_path / "CloudTabs.db"
@@ -104,7 +110,8 @@ def test_collect_safari_bookmarks_and_cloud_tabs(tmp_path):
         db.execute("INSERT INTO cloud_tabs VALUES ('Cloud page', 'https://cloud.example/x')")
     docs = memory.collect_safari(bookmarks=plist, cloud_tabs=tabs)
     titles = {d.title for d in docs}
-    assert titles == {"Tax page", "Work page", "Cloud page"}
+    assert titles == {"Tax page", "Work page", "Long read", "Cloud page"}
+    assert next(d for d in docs if d.title == "Long read").text.endswith("How tents are made")
     assert all("javascript:" not in d.text for d in docs)
 
 

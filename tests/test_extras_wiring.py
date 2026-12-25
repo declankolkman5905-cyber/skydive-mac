@@ -59,7 +59,7 @@ def test_call_and_brief_voice_requests_use_local_memory_and_open_facetime_app(tm
 
             await client.receive("input.text.append", text="call Maya")
             await asyncio.wait_for(client.session.job, timeout=4)
-            assert "Calling Maya." in client.data("say")[-1]["text"]
+            assert "Opening FaceTime for Maya." in client.data("say")[-1]["text"]
             assert client.lines == ['open "FaceTime"']
 
     asyncio.run(run())
@@ -105,7 +105,7 @@ def test_heartbeat_respects_quiet_hours_and_speaks_a_local_message(tmp_path, mon
         next_event_minutes=5,
         next_event_start="2026-12-25T12:05",
     )
-    beat = heartbeat.Heartbeat(heartbeat.Rules(), tmp_path / "hb.json")
+    beat = heartbeat.Heartbeat(heartbeat.Rules(only=("all",)), tmp_path / "hb.json")
 
     async def run():
         async with app(tmp_path, monkeypatch) as client:
@@ -130,8 +130,26 @@ def test_heartbeat_respects_quiet_hours_and_speaks_a_local_message(tmp_path, mon
     asyncio.run(run())
 
 
+def test_the_apps_heartbeat_reads_only_what_the_saved_rules_allow(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr("freefall.extras.heartbeat.collect", lambda only: asked.append(only) or heartbeat.Snapshot())
+    noon = datetime(2026, 12, 25, 12, 0)
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            await client.session.heartbeat_tick(now=noon)
+            heartbeat.save_rules(heartbeat.Rules(only=("battery", "meetings")), tmp_path)
+            await client.session.heartbeat_tick(now=noon)
+            await client.session.heartbeat_tick(now=noon.replace(hour=23))  # quiet hours: nothing is read
+            heartbeat.save_rules(heartbeat.Rules(only=()), tmp_path)
+            await client.session.heartbeat_tick(now=noon)
+            assert asked == [("battery",), ("battery", "meetings")]
+
+    asyncio.run(run())
+
+
 def test_an_owner_mac_app_session_runs_and_stops_the_background_heartbeat(tmp_path, monkeypatch):
-    monkeypatch.setattr("freefall.extras.heartbeat.collect", lambda: heartbeat.Snapshot())
+    monkeypatch.setattr("freefall.extras.heartbeat.collect", lambda only: heartbeat.Snapshot())
 
     async def run():
         s = Session(Config(provider="fake", decider="fake", data_dir=str(tmp_path)), None)

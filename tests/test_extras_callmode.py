@@ -48,11 +48,17 @@ def test_bad_name_is_refused(tmp_path):
 def test_contact_lookup_and_open_use_injected_runner(monkeypatch):
     monkeypatch.setattr(callmode.sys, "platform", "darwin")
 
+    asked = []
+
     def lookup(args, **kwargs):
         assert args[0] == "osascript" and "Contacts" in args[2]
+        asked.append(args[3:])
         return subprocess.CompletedProcess(args, 0, "+1 (555) 123-4567\n", "")
 
-    assert callmode.contact_target("Maya", lookup) == "+15551234567"
+    for name in ("Maya", "José", 'x" & (do shell script "id")'):
+        assert callmode.contact_target(name, lookup) == "+15551234567"
+    # The name is passed beside the script, never inside it.
+    assert asked == [["--", "Maya"], ["--", "José"], ["--", 'x" & (do shell script "id")']]
 
     def bad(args, **kwargs):
         return subprocess.CompletedProcess(args, 0, "not a phone!", "")
