@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime
 
 from freefall.config import Config
-from freefall.extras import failure, heartbeat, modes, watchme
+from freefall.extras import failure, heartbeat, modes, watchme, workflows
 from freefall.providers.fake import FakeProvider
 from freefall.server.session import Session
 from freefall.tasks.routines import Routine
@@ -140,5 +140,32 @@ def test_an_owner_mac_app_session_runs_and_stops_the_background_heartbeat(tmp_pa
         assert s.heartbeat_task is not None and not s.heartbeat_task.done()
         await s.close()
         assert s.heartbeat_task is None
+
+    asyncio.run(run())
+
+
+def test_a_spoken_workflow_saves_runs_lists_and_deletes_with_the_value_kept_literal(tmp_path, monkeypatch):
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            saved = 'save workflow mail ["open \\"Notes\\"", "type \\"Dear {value}\\""]'
+            await client.receive("input.text.append", text=saved)
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert workflows.get(tmp_path, "mail").steps == ('open "Notes"', 'type "Dear {value}"')
+            assert any("Saved workflow mail with 2 steps" in s["text"] for s in client.data("say"))
+            assert client.lines == []
+
+            await client.receive("input.text.append", text='run workflow mail with Maya"; done "pwned')
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert client.lines == ['open "Notes"', 'type "Dear Maya\\"; done \\"pwned"']
+            assert client.data("task.updated")[-1]["state"] == "done"
+
+            await client.receive("input.text.append", text="list workflows")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert any("Saved workflows: mail" in s["text"] for s in client.data("say"))
+
+            await client.receive("input.text.append", text="delete workflow mail")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert any("Deleted workflow mail" in s["text"] for s in client.data("say"))
+            assert workflows.get(tmp_path, "mail") is None
 
     asyncio.run(run())
