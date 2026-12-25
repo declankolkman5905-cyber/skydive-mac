@@ -373,10 +373,33 @@ public enum BrainLaunch {
         public static let localURL = "http://127.0.0.1:8178/v1"
 
         /// Shown in Settings > Voice; English names, codes as Whisper takes them.
+        /// The 99 Whisper codes and names come from Opensky (docs/languages-opensky.json).
         public static let languages: [(code: String, name: String)] = [
-            ("", "Detect automatically"), ("en", "English"), ("es", "Spanish"), ("fr", "French"),
-            ("de", "German"), ("pt", "Portuguese (Brazil)"), ("ar", "Arabic"), ("hi", "Hindi"),
-            ("zh", "Chinese"), ("ja", "Japanese"), ("ko", "Korean"), ("ru", "Russian"),
+            ("", "Detect automatically"), ("af", "Afrikaans"), ("am", "Amharic"), ("ar", "Arabic"),
+            ("as", "Assamese"), ("az", "Azerbaijani"), ("ba", "Bashkir"), ("be", "Belarusian"),
+            ("bg", "Bulgarian"), ("bn", "Bangla"), ("bo", "Tibetan"), ("br", "Breton"),
+            ("bs", "Bosnian"), ("ca", "Catalan"), ("cs", "Czech"), ("cy", "Welsh"),
+            ("da", "Danish"), ("de", "German"), ("el", "Greek"), ("en", "English"),
+            ("es", "Spanish"), ("et", "Estonian"), ("eu", "Basque"), ("fa", "Persian"),
+            ("fi", "Finnish"), ("fr", "French"), ("gl", "Galician"), ("gu", "Gujarati"),
+            ("ha", "Hausa"), ("haw", "Hawaiian"), ("he", "Hebrew"), ("hi", "Hindi"),
+            ("hr", "Croatian"), ("ht", "Haitian Creole"), ("hu", "Hungarian"), ("hy", "Armenian"),
+            ("id", "Indonesian"), ("is", "Icelandic"), ("it", "Italian"), ("ja", "Japanese"),
+            ("jw", "Javanese"), ("ka", "Georgian"), ("kk", "Kazakh"), ("km", "Khmer"),
+            ("kn", "Kannada"), ("ko", "Korean"), ("la", "Latin"), ("lb", "Luxembourgish"),
+            ("ln", "Lingala"), ("lo", "Lao"), ("lt", "Lithuanian"), ("lv", "Latvian"),
+            ("mg", "Malagasy"), ("mi", "Māori"), ("mk", "Macedonian"), ("ml", "Malayalam"),
+            ("mn", "Mongolian"), ("mr", "Marathi"), ("ms", "Malay"), ("mt", "Maltese"),
+            ("my", "Burmese"), ("ne", "Nepali"), ("nl", "Dutch"), ("nn", "Norwegian Nynorsk"),
+            ("no", "Norwegian"), ("oc", "Occitan"), ("pa", "Punjabi"), ("pl", "Polish"),
+            ("ps", "Pashto"), ("pt", "Portuguese"), ("ro", "Romanian"), ("ru", "Russian"),
+            ("sa", "Sanskrit"), ("sd", "Sindhi"), ("si", "Sinhala"), ("sk", "Slovak"),
+            ("sl", "Slovenian"), ("sn", "Shona"), ("so", "Somali"), ("sq", "Albanian"),
+            ("sr", "Serbian"), ("su", "Sundanese"), ("sv", "Swedish"), ("sw", "Swahili"),
+            ("ta", "Tamil"), ("te", "Telugu"), ("tg", "Tajik"), ("th", "Thai"),
+            ("tk", "Turkmen"), ("tl", "Filipino"), ("tr", "Turkish"), ("tt", "Tatar"),
+            ("uk", "Ukrainian"), ("ur", "Urdu"), ("uz", "Uzbek"), ("vi", "Vietnamese"),
+            ("yi", "Yiddish"), ("yo", "Yoruba"), ("zh", "Chinese"), ("fo", "Faroese"),
         ]
 
         /// Extra `serve` arguments. Only known codes pass, so a stored value
