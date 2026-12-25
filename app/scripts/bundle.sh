@@ -66,6 +66,7 @@ case "$SIGNING" in
 esac
 LOCAL_KC="$HOME/Library/Keychains/freefall-signing.keychain-db"
 SIGNED_WITH=""
+ZW=""
 if [ -n "$SIGN_ID" ]; then
   SIGNED_WITH="the identity in FREEFALL_SIGN_ID"
 elif [ "$SIGNING" = stable ]; then
@@ -118,6 +119,10 @@ make_app() {
     # The benchmark's model picks (best overall, best value, best local per
     # provider), read by the app for its defaults and the Models page.
     cp ../src/freefall/model_picks.json "$app/Contents/Resources/model_picks.json"
+    if [ -d Resources/Alfred ]; then
+      mkdir -p "$app/Contents/Resources/Alfred"
+      cp Resources/Alfred/*.png "$app/Contents/Resources/Alfred/"
+    fi
   fi
   printf 'APPL????' > "$app/Contents/PkgInfo"
   if [ -n "$SIGN_ID" ]; then
@@ -134,6 +139,7 @@ make_app "Freefall" FreefallApp Resources/Freefall-Info.plist Resources/Freefall
 make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/FixtureApp.entitlements
 # Headless client next to the apps, same signature.
 cp "$BIN/freefall-client" "$OUT/freefall-client"
+
 if [ -n "$SIGN_ID" ]; then
   sign --force --options runtime "$TIMESTAMP" --sign "$SIGN_ID" "$OUT/freefall-client"
 else
@@ -141,7 +147,9 @@ else
 fi
 
 plutil -lint "$OUT/Freefall.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
+
 echo "==> done: $OUT/Freefall.app $OUT/FixtureApp.app $OUT/freefall-client"
+
 if [ -z "$SIGN_ID" ]; then
   echo "    signing: ad hoc. Each rebuild drops macOS permissions (Screen Recording, Accessibility, Microphone)."
   echo "    make app signs with a stable identity so they stay; FREEFALL_SIGN_ID signs with a Developer ID (docs/app.md)."
