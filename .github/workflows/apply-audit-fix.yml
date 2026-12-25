@@ -28,6 +28,12 @@ jobs:
           tar -xJf /tmp/audit-bundle.tar.xz -C /tmp/audit-extract
       - name: Apply the changes
         run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("/tmp/audit-extract/patch.txt")
+          text = re.sub(r"diff --git a/alfred-avatar/alfred-idle\.png.*?(?=^diff --git )", "", p.read_text(), flags=re.S | re.M)
+          p.write_text(text)
+          PY
           git config user.name declankolkman5905-cyber
           git config user.email declan.kolkman5905@gmail.com
           git apply --whitespace=nowarn /tmp/audit-extract/patch.txt
