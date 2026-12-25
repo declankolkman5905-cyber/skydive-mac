@@ -110,6 +110,12 @@ def test_target_matching_handles_unicode_width_and_simple_inflections():
     assert a.choice == "Ｓｅｔｔｉｎｇ"
 
 
+def test_target_matching_tolerates_an_obvious_typo():
+    q = Question("target", "choice", "Which?", options=["Settings", "Security"])
+    (a,) = decide(q, text="open setings")
+    assert a.choice == "Settings"
+
+
 def test_target_matching_returns_no_choice_for_ambiguous_candidates():
     q = Question("target", "choice", "Which?", options=["Save", "Cancel"])
     (a,) = decide(q, text="User said: click that")
