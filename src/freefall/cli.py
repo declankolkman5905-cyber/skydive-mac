@@ -19,6 +19,7 @@ from typing import TextIO
 from . import __version__, app_status
 from .config import Config, ConfigError, load_config, split_spec
 from .platforms import THIS_COMPUTER
+from .doctor_json import cmd_doctor_json
 
 DEFAULT_PING_MODELS = {
     "openai": "openai:gpt-6-luna",
@@ -813,6 +814,8 @@ def _port_open(host: str, port: int) -> bool:
 
 
 def cmd_doctor(args) -> int:
+    if getattr(args, "json", False):
+        return cmd_doctor_json(args)
     cfg = _config_from_args(args)
     print(f"freefall {__version__} doctor\n")
     print_report(f"Permissions of {_host_app()}, the app that runs this terminal (only for freefall run here):")
@@ -1565,6 +1568,7 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--ping-spec", action="append", help="provider spec to ping (repeatable)")
     d.add_argument("--stt", help="check this speech-to-text spec instead of the configured one (e.g. whisper-local)")
     d.add_argument("--stt-language", metavar="CODE", help=STT_LANGUAGE_HELP)
+    d.add_argument("--json", action="store_true", help="print one JSON report for scripts; exit 1 when a fix is needed")
     d.set_defaults(func=cmd_doctor)
 
     m = sub.add_parser("models", help="list a provider's public models (OpenRouter, Vercel AI Gateway); no key is sent")
