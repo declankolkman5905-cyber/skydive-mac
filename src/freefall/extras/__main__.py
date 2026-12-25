@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import callmode, failure, heartbeat, homework, memory, modes, ollama, watchme, workflows
+from . import callmode, failure, heartbeat, homework, jarvis_cli, memory, modes, ollama, watchme, workflows
 
 
 def _data_dir(args: argparse.Namespace) -> Path:
@@ -409,6 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
     wf.add_argument("--json", action="store_true")
     wfs = wf.add_subparsers(dest="workflow_cmd")
     wfs.add_parser("list", help="show saved workflows")
+    ws = rts_dummy = None
     ws = wfs.add_parser("show", help="show one workflow")
     ws.add_argument("name")
     wd = wfs.add_parser("delete", help="delete one workflow")
@@ -420,6 +421,8 @@ def build_parser() -> argparse.ArgumentParser:
     wr.add_argument("name")
     wr.add_argument("--value", default="", help="text to put in place of {value}")
     wf.set_defaults(func=cmd_workflow)
+
+    jarvis_cli.register(sub, _data_dir, _print_json)
 
     return parser
 
