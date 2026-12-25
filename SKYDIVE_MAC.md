@@ -25,12 +25,12 @@ On first open, macOS asks for Screen Recording, Accessibility and Microphone acc
 
 ## What is different in this fork
 
+- The Settings > Voice picker and the Python brain now offer **99 spoken languages** from Opensky plus **Detect automatically** (see [docs/LANGUAGES.md](docs/LANGUAGES.md) and [docs/languages-opensky.json](docs/languages-opensky.json)).
 - [docs/RECOMMENDATIONS.md](docs/RECOMMENDATIONS.md): recommendations from comparing the three projects, with exact upstream paths.
-- [docs/LANGUAGES.md](docs/LANGUAGES.md) and [docs/languages-opensky.json](docs/languages-opensky.json): the wider 99-language Whisper catalogue from Opensky, ready to wire into the picker.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [licenses/Opensky-MIT.txt](licenses/Opensky-MIT.txt): attribution and license texts.
 - openSkydive's voice-intent protocol and machine-readable setup check are listed as next steps. No openSkydive files are copied yet.
 
-No Swift or Python behaviour is changed yet. The app and its tests come from upstream Freefall at commit `3e3ff81`. This fork has not been compiled on a Mac in this environment; run `make app` and `make test` before you rely on it.
+The language data, Python dict and Swift picker are kept in sync by `tests/test_language_catalog.py`. Everything else comes from upstream Freefall at commit `3e3ff81`. This fork has not been compiled on a Mac in this environment; run `make app` and `make test` before you rely on it.
 
 ## Models and cost
 

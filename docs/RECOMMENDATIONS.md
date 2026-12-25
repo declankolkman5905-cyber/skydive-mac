@@ -5,14 +5,14 @@ These come from comparing [Freefall](https://github.com/walidboulanouar/freefall
 ## Added in this fork
 
 1. Third-party notices and the Opensky MIT license text.
-2. A 99-code Whisper language catalogue from Opensky in [languages-opensky.json](languages-opensky.json), with wiring steps in [LANGUAGES.md](LANGUAGES.md).
+2. A 99-code Whisper language catalogue from Opensky in [languages-opensky.json](languages-opensky.json), wired into the Mac app picker and the Python brain, with a parity test in `tests/test_language_catalog.py`.
 3. This recommendation list.
 4. A root guide ([SKYDIVE_MAC.md](../SKYDIVE_MAC.md)) and a clearer repo description so the macOS purpose is obvious.
 
 ## Next steps, highest value first
 
 1. **Machine-readable setup check (`freefall doctor --json`).** Freefall's `doctor` is text only. openSkydive prints one JSON report with `ok`, `missing` or `warn` per check and exits non-zero when something is needed (source: `openskydive_bridge/doctor.py`, `docs/setup-check.md`). Add `--json` to Freefall's `doctor` so the app, scripts and support can read it.
-2. **Wider language picker.** Load [languages-opensky.json](languages-opensky.json) into `src/freefall/audio/stt.py` and `app/Sources/FreefallCore/BrainLaunch.swift`. Opensky also has 74 translated guides under `docs/languages/`.
+2. **Translated setup guides.** Pick the 74 translated Opensky guides under `docs/languages/` that match the new picker, and adapt them to the Freefall setup steps.
 3. **Named workflows with variables.** Type `save workflow NAME ["command", ...]`, then `run workflow NAME with value` and `list workflows` / `delete workflow NAME`. Opensky has the implementation and tests in `app/workflows.js`, `app/workflow-learning.js` and `docs/commands.md`. Inputs must stay literal, never treated as commands.
 4. **One-window-only private mode.** Lock work to one selected window so other windows stay private. Source: `app/window-only.js` and `test/window-only.test.js` in Opensky.
 5. **In-app "Check my computer" diagnostics.** A screen that runs the same checks as `make doctor` with buttons to open the right macOS settings pane. Source: `app/diagnostics.js` in Opensky, plus openSkydive's doctor UI (`src-tauri/src/doctor.rs`).
