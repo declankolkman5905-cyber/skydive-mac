@@ -7,12 +7,14 @@ the planner as before.
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import callmode, memory, modes, ollama
+from . import callmode, memory, modes, ollama, workflows
 
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+)+", re.I)
 _MEMORY = (
@@ -28,6 +30,10 @@ _BRIEF = re.compile(
     re.I,
 )
 _CALL = re.compile(r"(?:call|phone|ring|facetime)\s+(.+)", re.I)
+_WORKFLOW_SAVE = re.compile(r"save workflow\s+(\S+)\s+(.+)", re.I)
+_WORKFLOW_RUN = re.compile(r"run workflow\s+(\S+?)(?:\s+with\s+(.+))?", re.I)
+_WORKFLOW_DELETE = re.compile(r"delete workflow\s+(\S+)", re.I)
+_WORKFLOW_LIST = re.compile(r"list workflows", re.I)
 
 NO_INDEX = "No local memory index yet. Run 'freefall-extras memory index' on this Mac."
 NO_OLLAMA = "Local memory search needs Ollama running on this Mac."
@@ -36,11 +42,14 @@ NO_BRIEF = "No local notes about {name} yet."
 
 @dataclass(frozen=True)
 class Request:
-    kind: str  # mode | memory | brief | call
+    kind: str  # mode | memory | brief | call | workflow
     text: str
     mode: modes.Mode | None = None
     query: str = ""
     name: str = ""
+    op: str = ""
+    value: str = ""
+    steps: tuple[str, ...] = ()
 
 
 def _clean(text: str) -> str:
@@ -51,6 +60,40 @@ def _clean(text: str) -> str:
 
 def _query(value: str) -> str:
     return " ".join(value.strip().strip(" .!?;:\"'“”").split())[:300]
+
+
+_WORKFLOW_PREFIX = "workflow~"
+
+
+def _pack(request: Request) -> Request:
+    """A workflow request as the kind the session already sends to `call_reply`.
+
+    The brain's session.py has one hook that returns a spoken line plus safe
+    command lines without a model: `call_reply` for "brief" and "call"
+    requests. A workflow request rides it as a brief, with the workflow's op,
+    name, value and steps packed into `name` and unpacked at the top of
+    `call_reply`. A spoken "call ..." name is only unpacked if it holds valid
+    JSON under the prefix; any other name is treated as an ordinary call.
+    """
+    body = {"op": request.op, "name": request.name, "value": request.value, "steps": list(request.steps)}
+    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    packed = _WORKFLOW_PREFIX + base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    return Request("brief", request.text, name=packed, op=request.op)
+
+
+def _unpack(name: str) -> Request | None:
+    """The workflow request packed into a brief's `name`, or None for a real name."""
+    if not name.startswith(_WORKFLOW_PREFIX):
+        return None
+    try:
+        raw = base64.urlsafe_b64decode(name[len(_WORKFLOW_PREFIX) :] + "==")
+        body = json.loads(raw.decode("utf-8"))
+        steps = tuple(str(step) for step in body["steps"])
+        return Request(
+            "workflow", "", name=str(body["name"]), op=str(body["op"]), value=str(body.get("value", "")), steps=steps
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 def match(text: str) -> Request | None:
@@ -87,6 +130,30 @@ def match(text: str) -> Request | None:
         except ValueError:
             return None
         return Request("call", raw, name=name)
+    if _WORKFLOW_LIST.fullmatch(clean):
+        return _pack(Request("workflow", raw, op="list"))
+    found = _WORKFLOW_SAVE.fullmatch(clean)
+    if found:
+        try:
+            name = workflows.clean_name(found.group(1))
+            steps = workflows.parse_steps(found.group(2))
+        except workflows.WorkflowError:
+            return None
+        return _pack(Request("workflow", raw, name=name, op="save", steps=steps))
+    found = _WORKFLOW_DELETE.fullmatch(clean)
+    if found:
+        try:
+            name = workflows.clean_name(found.group(1))
+        except workflows.WorkflowError:
+            return None
+        return _pack(Request("workflow", raw, name=name, op="delete"))
+    found = _WORKFLOW_RUN.fullmatch(clean)
+    if found:
+        try:
+            name = workflows.clean_name(found.group(1))
+        except workflows.WorkflowError:
+            return None
+        return _pack(Request("workflow", raw, name=name, op="run", value=_query(found.group(2) or "")))
     return None
 
 
@@ -138,6 +205,8 @@ def call_reply(
     Opening FaceTime uses the ordinary `open` line for the app itself, so it
     needs no new URL scheme or paid calling service.
     """
+    if (workflow := _unpack(name)) is not None:
+        return workflow_reply(workflow, data_dir)
     clean = callmode.clean_name(name)
     card = _flat(brief_fn(clean, data_dir))
     if not dial:
@@ -148,6 +217,40 @@ def call_reply(
     else:
         say = f"Calling {clean}. No local notes yet."
     return say[:900], ('open "FaceTime"',)
+
+
+def workflow_reply(request: Request, data_dir: str | Path) -> tuple[str, tuple[str, ...]]:
+    """What to say and the command lines to run for a spoken workflow request.
+
+    Saved workflows hold only ordinary lines (`open`, `type`, `press`, `say`,
+    `wait`, `note`). Running one fills `{value}` with text escaped for the
+    double-quoted argument it sits in, so a spoken value can never add a
+    command; the lines then go through the usual parser and safety gate.
+    """
+    try:
+        if request.op == "save":
+            wf = workflows.save(data_dir, request.name, request.steps)
+            plural = "" if len(wf.steps) == 1 else "s"
+            uses = " It takes a value: put {value} inside double quotes to use it." if wf.uses_value else ""
+            return f"Saved workflow {wf.name} with {len(wf.steps)} step{plural}.{uses}", ()
+        if request.op == "delete":
+            removed = workflows.delete(data_dir, request.name)
+            if removed is None:
+                return f"No workflow named {request.name}.", ()
+            return f"Deleted workflow {removed}.", ()
+        if request.op == "list":
+            saved = workflows.names(data_dir)
+            if not saved:
+                return 'No workflows saved yet. Say: save workflow NAME ["command", ...].', ()
+            return "Saved workflows: " + ", ".join(saved) + ".", ()
+        if request.op == "run":
+            wf = workflows.get(data_dir, request.name)
+            if wf is None:
+                return f"No workflow named {request.name}.", ()
+            return f"Running workflow {wf.name}.", workflows.render(wf, request.value)
+    except workflows.WorkflowError as exc:
+        return str(exc), ()
+    return "Unknown workflow request.", ()
 
 
 def mode_actions(mode: modes.Mode) -> tuple[str, ...]:
