@@ -187,3 +187,27 @@ def test_a_spoken_workflow_saves_runs_lists_and_deletes_with_the_value_kept_lite
             assert workflows.get(tmp_path, "mail") is None
 
     asyncio.run(run())
+
+
+def test_spoken_web_search_and_recommendations_answer_without_commands(tmp_path, monkeypatch):
+    seen = []
+
+    def fake_answer(query, kind="search"):
+        seen.append((query, kind))
+        return f"Web results for {query}."
+
+    monkeypatch.setattr("freefall.extras.voice.answer_web", fake_answer)
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            done = await client.ask("search the web for best pizza")
+            assert done["state"] == "done"
+            assert client.data("say") == [{"text": "Web results for best pizza."}]
+            assert client.lines == []
+            done = await client.ask("recommend a movie")
+            assert done["state"] == "done"
+            assert client.data("say")[-1] == {"text": "Web results for a movie."}
+            assert client.lines == []
+            assert seen == [("best pizza", "websearch"), ("a movie", "recommend")]
+
+    asyncio.run(run())

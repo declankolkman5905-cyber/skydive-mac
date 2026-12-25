@@ -181,6 +181,10 @@ class TestResearchAndDiagnostics(unittest.TestCase):
             ["home", "list"],
             ["draft", "list"],
             ["research", "topic", "--note", "abc"],
+            ["research", "topic", "--web", "2"],
+            ["search", "local", "voice", "agents"],
+            ["websearch", "pizza"],
+            ["recommend", "a", "movie"],
             ["diag"],
         ):
             args = parser.parse_args(argv)

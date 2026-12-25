@@ -1476,7 +1476,7 @@ class Session:
         return self.describe(t)
 
     async def run_voice(self, t, request, decider=None):
-        """Say and do one local extra request: mode, memory, brief, call or workflow."""
+        """Say and do one local extra request: mode, memory, web search, recommendation, brief, call or workflow."""
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.publish_tasks()
@@ -1491,6 +1491,8 @@ class Session:
                     lines = extras_voice.mode_actions(mode)
                 elif request.kind == "memory":
                     say_text = await asyncio.to_thread(extras_voice.answer_memory, request.query, self.extras_dir)
+                elif request.kind in ("websearch", "recommend"):
+                    say_text = await asyncio.to_thread(extras_voice.answer_web, request.query, request.kind)
                 elif request.kind == "workflow":
                     say_text, lines = await asyncio.to_thread(extras_voice.workflow_reply, request, self.extras_dir)
                 elif request.kind in ("brief", "call"):

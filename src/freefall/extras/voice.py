@@ -1,7 +1,7 @@
 """Spoken and typed routes to the free local extras.
 
-Small exact phrases reach a mode switch, local memory search or a call brief
-without a model, key or paid service. Anything else returns None and goes to
+Small exact phrases reach a mode switch, local memory search, free web search,
+a spoken recommendation or a call brief without a paid service. Anything else returns None and goes to
 the planner as before.
 """
 
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import callmode, memory, modes, ollama, workflows
+from . import callmode, memory, modes, ollama, websearch, workflows
 
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+)+", re.I)
 _MEMORY = (
@@ -24,6 +24,19 @@ _MEMORY = (
     re.compile(r"what do you remember about\s+(.+)", re.I),
     re.compile(r"what did you save about\s+(.+)", re.I),
 )
+_WEB = (
+    # "search the web", "look up X online": free keyless search, not local memory.
+    re.compile(r"(?:search|look up|find|check)(?: the)? (?:web|internet|online)(?: for)?\s+(.+)", re.I),
+    re.compile(r"(?:search|look up|find)\s+(.+?)\s+(?:on the web|online|on the internet)", re.I),
+    re.compile(r"(?:google|duckduckgo|bing)\s+(.+)", re.I),
+)
+_RECOMMEND = (
+    re.compile(r"(?:recommend|suggest)(?:\s+me)?\s+(.+)", re.I),
+    re.compile(r"(?:give me|any|some)\s+(?:a\s+)?recommendations?(?:\s+(?:for|on|about))?\s+(.+)", re.I),
+    re.compile(r"recommendations?\s+(?:for|on|about)\s+(.+)", re.I),
+    re.compile(r"what do you recommend\s+(?:for|to|as)\s+(.+)", re.I),
+)
+_WEB_EMPTY = frozenset({"for", "about", "on", "it", "that", "this", "something", "anything"})
 _BRIEF = re.compile(r"(?:brief me (?:on|about)|give me a brief (?:on|about)|call brief (?:for|on))\s+(.+)", re.I)
 _CALL = re.compile(r"(?:call|phone|ring|facetime)\s+(.+)", re.I)
 _TRAILING = re.compile(r"(?:[,\s]+(?:please|right now|now))+$", re.I)
@@ -46,7 +59,7 @@ NO_BRIEF = "No local notes about {name} yet."
 
 @dataclass(frozen=True)
 class Request:
-    kind: str  # mode | memory | brief | call | workflow
+    kind: str  # mode | memory | websearch | recommend | brief | call | workflow
     text: str
     mode: modes.Mode | None = None
     query: str = ""
@@ -99,6 +112,20 @@ def match(text: str) -> Request | None:
             query = _query(found.group(1))
             if query and query.casefold() not in {"for", "about", "on"}:
                 return Request("memory", raw, query=query)
+            return None
+    for pattern in _WEB:
+        found = pattern.fullmatch(clean)
+        if found:
+            query = _query(found.group(1))
+            if query and query.casefold() not in _WEB_EMPTY:
+                return Request("websearch", raw, query=query)
+            return None
+    for pattern in _RECOMMEND:
+        found = pattern.fullmatch(clean)
+        if found:
+            topic = _query(found.group(1))
+            if topic and topic.casefold() not in _WEB_EMPTY:
+                return Request("recommend", raw, query=topic)
             return None
     for kind, pattern in (("brief", _BRIEF), ("call", _CALL)):
         found = pattern.fullmatch(clean)
@@ -162,6 +189,16 @@ def answer_memory(
             snippet = snippet[:157].rstrip() + "..."
         parts.append(f"{hit.title} ({hit.source}): {snippet}")
     return (f'Local memory for "{clean}": ' + " | ".join(parts))[:900]
+
+
+def answer_web(
+    query: str,
+    kind: str = "search",
+    *,
+    search_fn: websearch.SearchFn = websearch.search,
+) -> str:
+    """A short answer from free web search, or a plain reason it cannot."""
+    return websearch.spoken_answer(query, kind=kind, search_fn=search_fn)
 
 
 def _flat(card: str) -> str:

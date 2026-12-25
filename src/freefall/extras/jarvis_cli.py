@@ -1,5 +1,6 @@
 """CLI handlers for the Jarvis-style local extras (language, talkback, wake,
-smart home, drafts, research dossiers, and system diagnostics).
+smart home, drafts, research dossiers, free web search, recommendations and
+system diagnostics).
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from . import comms, diagnostics, language, research, smarthome, wakeword
+from . import comms, diagnostics, language, research, smarthome, wakeword, websearch
 
 DataDirFn = Callable[[argparse.Namespace], Path]
 PrintJsonFn = Callable[[dict], None]
@@ -98,7 +99,11 @@ def _cmd_wake(args: argparse.Namespace, data_dir: DataDirFn, print_json: PrintJs
             return 0
         if action == "check":
             hit = wakeword.match(" ".join(args.text), phrases=cfg.phrases)
-            payload = {"matched": hit is not None, "phrase": hit.phrase if hit else None, "command": hit.command if hit else None}
+            payload = {
+                "matched": hit is not None,
+                "phrase": hit.phrase if hit else None,
+                "command": hit.command if hit else None,
+            }
             if args.json:
                 print_json(payload)
             elif hit:
@@ -204,6 +209,18 @@ def _cmd_research(args: argparse.Namespace, data_dir: DataDirFn, print_json: Pri
         if args.note:
             for idx, note in enumerate(args.note, start=1):
                 sources.append(research.Source(title=f"Note {idx}", content=note, origin="cli"))
+        if args.web:
+            try:
+                limit = max(1, min(10, int(args.web)))
+                for item in websearch.search(args.topic, limit=limit):
+                    sources.append(
+                        research.Source(
+                            title=item.title, content=f"{item.snippet}\n{item.url}".strip(), origin=item.url
+                        )
+                    )
+            except websearch.WebSearchError as exc:
+                print(f"error: web search failed: {exc}", file=sys.stderr)
+                return 2
         dossier = research.build_dossier(args.topic, sources, data_dir=folder, max_highlights=args.highlights)
     except research.ResearchError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -212,6 +229,44 @@ def _cmd_research(args: argparse.Namespace, data_dir: DataDirFn, print_json: Pri
         print_json(dossier.as_dict())
     else:
         print(f"Saved dossier: {dossier.path} ({dossier.source_count} sources)")
+    return 0
+
+
+def _cmd_search(args: argparse.Namespace, _data_dir: DataDirFn, print_json: PrintJsonFn) -> int:
+    try:
+        query = websearch.clean_query(" ".join(args.query))
+        results = websearch.search(query, limit=args.limit)
+    except websearch.WebSearchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print_json({"query": query, "results": [item.as_dict() for item in results]})
+    else:
+        for n, item in enumerate(results, 1):
+            print(f"{n}. {item.title}")
+            print(f"   {item.url}")
+            if item.snippet:
+                print(f"   {item.snippet}")
+    return 0
+
+
+def _cmd_recommend(args: argparse.Namespace, _data_dir: DataDirFn, print_json: PrintJsonFn) -> int:
+    try:
+        topic = websearch.clean_query(" ".join(args.topic))
+        ask = websearch.recommend_query(topic)
+        results = websearch.search(ask, limit=args.limit)
+    except websearch.WebSearchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print_json({"topic": topic, "query": ask, "recommendations": [item.as_dict() for item in results]})
+    else:
+        print(f"Recommendations for {topic}:")
+        for n, item in enumerate(results, 1):
+            print(f"{n}. {item.title}")
+            print(f"   {item.url}")
+            if item.snippet:
+                print(f"   {item.snippet}")
     return 0
 
 
@@ -295,9 +350,32 @@ def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: P
     res.add_argument("--file", dest="files", action="append", default=[])
     res.add_argument("--note", action="append", default=[])
     res.add_argument("--highlights", type=int, default=5)
+    res.add_argument(
+        "--web",
+        nargs="?",
+        type=int,
+        const=5,
+        default=0,
+        metavar="N",
+        help="also search the web and add up to N results",
+    )
     res.add_argument("--data-dir")
     res.add_argument("--json", action="store_true")
     res.set_defaults(func=lambda a: _cmd_research(a, data_dir, print_json))
+
+    srch = sub.add_parser(
+        "search", aliases=["websearch"], help="search the web for free (no key; DuckDuckGo, then Wikipedia)"
+    )
+    srch.add_argument("query", nargs="+")
+    srch.add_argument("--limit", type=int, default=5)
+    srch.add_argument("--json", action="store_true")
+    srch.set_defaults(func=lambda a: _cmd_search(a, data_dir, print_json))
+
+    rec = sub.add_parser("recommend", help="ask the web for recommendations on a topic")
+    rec.add_argument("topic", nargs="+")
+    rec.add_argument("--limit", type=int, default=3)
+    rec.add_argument("--json", action="store_true")
+    rec.set_defaults(func=lambda a: _cmd_recommend(a, data_dir, print_json))
 
     diag = sub.add_parser("diag", help="local system health diagnostics")
     diag.add_argument("--path", help="disk path to inspect (default: home)")
