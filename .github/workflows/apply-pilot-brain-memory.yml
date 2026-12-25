@@ -1,0 +1,27 @@
+name: apply-pilot-brain-memory
+on:
+  push:
+    branches:
+      - feat/pilot-brain-lite
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/pilot-brain-lite
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/bundle.tar.xz "https://paste.rs/DReQV"
+          echo "82700cdaa4f12dacaabce4337f270488cbe2e665ca886a78950448aef1899a62  /tmp/bundle.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/bundle.tar.xz -C /tmp patch.txt
+          git apply --index /tmp/patch.txt
+          git config user.name "declankolkman5905-cyber"
+          git config user.email "declan.kolkman5905@gmail.com"
+          git commit -m "Add opt-in local memory recall to task planning"
+          git push origin HEAD:feat/pilot-brain-lite
