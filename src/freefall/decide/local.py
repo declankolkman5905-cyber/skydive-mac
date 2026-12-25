@@ -306,10 +306,43 @@ def risk_level(text: str, levels: int = 5) -> float:
 # Removing them keeps "click that Save button" focused on "Save".
 _TARGET_CONTEXT = frozenset(
     {
-        "a", "an", "and", "are", "at", "button", "choose", "click", "control",
-        "do", "element", "find", "for", "go", "in", "is", "it", "item", "me",
-        "my", "of", "on", "open", "please", "press", "said", "select", "show",
-        "tap", "that", "the", "these", "this", "those", "to", "user", "with",
+        "a",
+        "an",
+        "and",
+        "are",
+        "at",
+        "button",
+        "choose",
+        "click",
+        "control",
+        "do",
+        "element",
+        "find",
+        "for",
+        "go",
+        "in",
+        "is",
+        "it",
+        "item",
+        "me",
+        "my",
+        "of",
+        "on",
+        "open",
+        "please",
+        "press",
+        "said",
+        "select",
+        "show",
+        "tap",
+        "that",
+        "the",
+        "these",
+        "this",
+        "those",
+        "to",
+        "user",
+        "with",
     }
 )
 
@@ -351,9 +384,10 @@ def _target_score(request: str, option: str) -> float:
                 label_word.startswith(request_word) or request_word.startswith(label_word)
             ):
                 similarity = 0.82
-            elif min(len(label_word), len(request_word)) >= 5 and SequenceMatcher(
-                None, label_word, request_word
-            ).ratio() >= 0.88:
+            elif (
+                min(len(label_word), len(request_word)) >= 5
+                and SequenceMatcher(None, label_word, request_word).ratio() >= 0.88
+            ):
                 similarity = 0.7
             else:
                 similarity = 0.0
