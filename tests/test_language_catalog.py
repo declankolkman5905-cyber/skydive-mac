@@ -22,6 +22,7 @@ def test_catalog_matches_python():
 def test_swift_picker_offers_the_same_codes():
     swift = (ROOT / "app" / "Sources" / "FreefallCore" / "BrainLaunch.swift").read_text(encoding="utf-8")
     block = swift.split("public static let languages:", 1)[1].split("\n        ]", 1)[0]
-    pairs = re.findall(r'\\("([^"]*)", "([^"]*)"\\)', block)
+    quoted = re.findall(r'"([^"]*)"', block)
+    pairs = list(zip(quoted[0::2], quoted[1::2]))
     assert pairs[0] == ("", "Detect automatically")
     assert pairs[1:] == [(entry["code"], entry["name"]) for entry in CATALOG]
