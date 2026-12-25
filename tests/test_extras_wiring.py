@@ -1,0 +1,144 @@
+"""Free extras wired into the session: modes, memory, calls, routines, heartbeat and click replay."""
+
+import asyncio
+from datetime import datetime
+
+from freefall.config import Config
+from freefall.extras import failure, heartbeat, modes, watchme
+from freefall.providers.fake import FakeProvider
+from freefall.server.session import Session
+from freefall.tasks.routines import Routine
+from test_routines import app, search
+from test_routine_steps import SEND
+
+
+def test_a_spoken_mode_switch_saves_the_mode_emits_the_hud_and_opens_notes(tmp_path, monkeypatch):
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            await client.receive("input.text.append", text="study mode")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert modes.current(tmp_path).key == "study"
+            assert client.data("mode.changed") == [{"mode": "study", "title": "Study mode", "hud_color": "#5B8DEF"}]
+            assert any("Study mode on" in s["text"] for s in client.data("say"))
+            assert client.lines == ['open "Notes"']
+            assert client.data("task.updated")[-1]["state"] == "done"
+
+    asyncio.run(run())
+
+
+def test_a_spoken_memory_search_answers_from_the_local_index_without_commands(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_answer(query, data_dir):
+        seen["query"], seen["dir"] = query, str(data_dir)
+        return 'Local memory for "' + query + '": Budget (documents): save for the trip'
+
+    monkeypatch.setattr("freefall.extras.voice.answer_memory", fake_answer)
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            await client.receive("input.text.append", text="what was that file about the budget?")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert seen == {"query": "the budget", "dir": str(tmp_path)}
+            assert client.data("say") == [
+                {"text": 'Local memory for "the budget": Budget (documents): save for the trip'}
+            ]
+            assert client.lines == []
+            assert client.data("task.updated")[-1]["state"] == "done"
+
+    asyncio.run(run())
+
+
+def test_call_and_brief_voice_requests_use_local_memory_and_open_facetime_app(tmp_path, monkeypatch):
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            await client.receive("input.text.append", text="brief me on Maya")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert client.data("say") == [{"text": "No local notes about Maya yet."}]
+            assert client.lines == []
+
+            await client.receive("input.text.append", text="call Maya")
+            await asyncio.wait_for(client.session.job, timeout=4)
+            assert "Calling Maya." in client.data("say")[-1]["text"]
+            assert client.lines == ['open "FaceTime"']
+
+    asyncio.run(run())
+
+
+def test_a_taught_routine_saved_on_this_mac_replays_without_a_planner(tmp_path, monkeypatch):
+    plan = search().candidate("done").payload()
+    watchme.save(tmp_path, "weekly report", Routine.read(plan, where="test"))
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            done = await client.ask("run my weekly report routine")
+            assert done["state"] == "done" and "routine" not in done
+            assert client.lines == ['type #1 "Jev"', "press #2"]
+
+    asyncio.run(run())
+
+
+def test_a_missed_pilot_click_retries_once_with_the_control_that_worked_before(tmp_path, monkeypatch):
+    failure.ClickMemory(tmp_path).remember("FixtureApp", "Send", "button")
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            planner = FakeProvider(script=['press #3\ndone "sent"\n', 'press #3\ndone "sent"\n'])
+            monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+            client.reply = {"ok": False, "error": "stale_target"}
+            client.after = lambda c: c.frame(SEND)
+            done = await client.ask("send the message")
+            assert done["state"] == "done"
+            assert [line for line in client.lines if line.startswith("press")] == ["press #3", "press #3"]
+            assert len(planner.calls) == 2
+            prompt = planner.calls[1]["messages"][1].content
+            assert "Retry once with the control that worked before: button 'Send'." in prompt
+            assert failure.ClickMemory(tmp_path).suggest("FixtureApp", "Send")["wins"] == 2
+
+    asyncio.run(run())
+
+
+def test_heartbeat_respects_quiet_hours_and_speaks_a_local_message(tmp_path, monkeypatch):
+    snap = heartbeat.Snapshot(
+        battery_percent=10,
+        next_event_title="Math",
+        next_event_minutes=5,
+        next_event_start="2026-12-25T12:05",
+    )
+    beat = heartbeat.Heartbeat(heartbeat.Rules(), tmp_path / "hb.json")
+
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            modes.save(modes.MODES["study"], tmp_path)
+            quiet = await client.session.heartbeat_tick(
+                now=datetime(2026, 12, 25, 12, 0), snapshot=snap, heartbeat=beat
+            )
+            assert quiet is None and client.data("say") == []
+
+            modes.save(modes.MODES["normal"], tmp_path)
+            said = await client.session.heartbeat_tick(now=datetime(2026, 12, 25, 12, 0), snapshot=snap, heartbeat=beat)
+            assert said == "Meeting in 5 min: Math"
+            assert client.data("say") == [{"text": said}]
+
+            night = await client.session.heartbeat_tick(
+                now=datetime(2026, 12, 25, 23, 30),
+                snapshot=heartbeat.Snapshot(battery_percent=5),
+                heartbeat=beat,
+            )
+            assert night is None
+
+    asyncio.run(run())
+
+
+def test_an_owner_mac_app_session_runs_and_stops_the_background_heartbeat(tmp_path, monkeypatch):
+    monkeypatch.setattr("freefall.extras.heartbeat.collect", lambda: heartbeat.Snapshot())
+
+    async def run():
+        s = Session(Config(provider="fake", decider="fake", data_dir=str(tmp_path)), None)
+        s.owner = True
+        await s.create(dict(mode="dry-run", modes=["dry-run"], capabilities=["routines"], platform="macos"))
+        assert s.heartbeat_task is not None and not s.heartbeat_task.done()
+        await s.close()
+        assert s.heartbeat_task is None
+
+    asyncio.run(run())

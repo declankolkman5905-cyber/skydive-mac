@@ -52,21 +52,24 @@ public struct BuddyView: View {
     public var time: Double = 0
     public var breath: Double = 0
     public var burst: Double? = nil  // seconds since a done burst started
+    public var accent: Color = Theme.Palette.canopy
 
-    public init(state: BuddyState, micLevel: Double = 0, time: Double = 0, breath: Double = 0, burst: Double? = nil) {
+    public init(state: BuddyState, micLevel: Double = 0, time: Double = 0, breath: Double = 0, burst: Double? = nil,
+                accent: Color = Theme.Palette.canopy) {
         self.state = state
         self.micLevel = micLevel
         self.time = time
         self.breath = breath
         self.burst = burst
+        self.accent = accent
     }
 
     var glow: (Color, CGFloat, CGFloat) {
         switch state {
         case .waiting, .paused: return (Theme.Palette.hold.opacity(0.45), 7, 4)
         case .error: return (Theme.Palette.cutaway.opacity(0.4), 6, 4)
-        case .working: return (Theme.Palette.canopy.opacity(0.55), 10, 6)
-        default: return (Theme.Palette.canopy.opacity(0.40), 6, 4)
+        case .working: return (accent.opacity(0.55), 10, 6)
+        default: return (accent.opacity(0.40), 6, 4)
         }
     }
 
@@ -75,13 +78,13 @@ public struct BuddyView: View {
         ZStack {
             if state == .listening {
                 let lv = micLevel
-                Circle().stroke(Theme.Palette.canopy, lineWidth: 1.6)
+                Circle().stroke(accent, lineWidth: 1.6)
                     .frame(width: 22, height: 22)
                     .scaleEffect(reduce ? 1.3 : 1 + lv * 0.9)
                     .opacity(reduce ? 0.2 + lv * 0.5 : 0.55)
                     .position(x: 16, y: 16)
                 if !reduce {
-                    Circle().stroke(Theme.Palette.canopy, lineWidth: 1.2)
+                    Circle().stroke(accent, lineWidth: 1.2)
                         .frame(width: 22, height: 22)
                         .scaleEffect(1.3 + lv * 1.3)
                         .opacity(0.22)
@@ -96,8 +99,8 @@ public struct BuddyView: View {
                     .position(x: 16, y: 16)
             }
             // Two stacked fills so state colour crossfades instead of interpolating gradients.
-            DropShape().fill(Theme.Gradient.body(for: .idle)).opacity(state.usesCanopy ? 1 : 0)
-            DropShape().fill(Theme.Gradient.body(for: state)).opacity(state.usesCanopy ? 0 : 1)
+            DropShape().fill(Theme.Gradient.body(for: .idle, accent: accent)).opacity(state.usesCanopy ? 1 : 0)
+            DropShape().fill(Theme.Gradient.body(for: state, accent: accent)).opacity(state.usesCanopy ? 0 : 1)
             if state == .thinking {
                 ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
             }
@@ -143,18 +146,21 @@ public struct LabelPill: View {
     public let state: BuddyState
     public let text: String
     public var time: Double = 0
+    public var accent: Color = Theme.Palette.canopy
     public var onStop: () -> Void
 
-    public init(state: BuddyState, text: String, time: Double = 0, onStop: @escaping () -> Void) {
+    public init(state: BuddyState, text: String, time: Double = 0, accent: Color = Theme.Palette.canopy,
+                onStop: @escaping () -> Void) {
         self.state = state
         self.text = text
         self.time = time
+        self.accent = accent
         self.onStop = onStop
     }
 
     public var body: some View {
         HStack(spacing: 7) {
-            Circle().fill(state.dot).frame(width: 6, height: 6)
+            Circle().fill(state.dot(accent: accent)).frame(width: 6, height: 6)
                 .opacity(state == .listening ? 0.55 + 0.45 * cos(2 * .pi * time / 1.2) : 1)
             labelText
             Button(action: onStop) {
@@ -198,17 +204,19 @@ public struct ConfirmPill: View {
     public let summary: String
     public let remaining: Double
     public let total: Double
-    public var hovering = false
+        public var hovering = false
+    public var accent: Color = Theme.Palette.canopy
     public var onApprove: (BuddyModel.ConfirmSource) -> Void
     public var onCancel: () -> Void
 
     public init(summary: String, remaining: Double, total: Double, hovering: Bool = false,
-                onApprove: @escaping (BuddyModel.ConfirmSource) -> Void, onCancel: @escaping () -> Void)
-    {
+                accent: Color = Theme.Palette.canopy,
+                onApprove: @escaping (BuddyModel.ConfirmSource) -> Void, onCancel: @escaping () -> Void) {
         self.summary = summary
         self.remaining = remaining
         self.total = total
         self.hovering = hovering
+        self.accent = accent
         self.onApprove = onApprove
         self.onCancel = onCancel
     }
@@ -233,7 +241,7 @@ public struct ConfirmPill: View {
             // No Return shortcut: a Return still on its way from the agent's
             // own typed line must never approve. Esc still cancels.
             Button("Now") { onApprove(Self.buttonSource()) }
-                .buttonStyle(PillTextButton(color: Theme.Palette.canopy, filled: false))
+                .buttonStyle(PillTextButton(color: accent, filled: false))
         }
         .padding(.leading, 6)
         .padding(.trailing, 6)
@@ -294,6 +302,7 @@ public struct SpeechBubble: View {
     public let bubble: BuddyModel.Bubble
     public let time: Double
     public let tailOnLeft: Bool
+    public var accent: Color = Theme.Palette.canopy
 
     public var body: some View {
         let shown = String(bubble.text.prefix(bubble.visible(at: time)))
@@ -302,7 +311,7 @@ public struct SpeechBubble: View {
                 .font(Theme.Typography.bubble)
                 .foregroundStyle(bubble.style == .transcript ? Theme.Palette.ink2 : Theme.Palette.ink)
             if bubble.style == .transcript {
-                Rectangle().fill(Theme.Palette.canopy).frame(width: 1.5, height: 15)
+                Rectangle().fill(accent).frame(width: 1.5, height: 15)
                     .opacity(time.truncatingRemainder(dividingBy: 1) < 0.5 ? 1 : 0)
             }
         }

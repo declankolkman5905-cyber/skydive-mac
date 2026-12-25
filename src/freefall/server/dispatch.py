@@ -21,9 +21,13 @@ from ..commands import (
     MAX_ACT_LINES,
     MUTATING,
     Command,
+    command_element,
     describe_command,
+    element_name,
+    element_role,
     parse_line,
 )
+from ..extras import failure as click_failure
 from ..elements import _clean_text
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
@@ -506,6 +510,7 @@ def client_to_session(at, frame):
 class SessionBrain(Brain):
     recording: Recording | None = None
     _recoveries = 0
+    _replay_attempts = 0  # safe missed-click replays tried for this task
     _refused_line = None  # the last action line, when the client refused it
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
 
@@ -528,6 +533,52 @@ class SessionBrain(Brain):
         another app is in front, or before the first report."""
         name = self.executor.s.state.get("frontmost_app")
         return name if isinstance(name, str) else None
+
+    def _click_control(self, cmd):
+        """The (label, role) of the control a piloted click aims at, or None."""
+        if cmd.verb not in ("el_press", "click", "double"):
+            return None
+        el = command_element(cmd)
+        if el is None and cmd.verb in ("click", "double") and "x" in cmd.args:
+            el = self._hit(cmd.args["x"], cmd.args["y"])
+        if not isinstance(el, dict):
+            return None
+        label = element_name(el)
+        if not label:
+            return None
+        return label[:200], element_role(el)
+
+    def _remember_click(self, cmd):
+        """A click that worked teaches failure memory which control to retry."""
+        s = self.executor.s
+        store = getattr(s, "click_memory", None)
+        control = self._click_control(cmd)
+        app = self.notes_app()
+        if store is None or control is None or not app:
+            return
+        with suppress(Exception):
+            store.remember(app, control[0], control[1])
+
+    def _note_click_failure(self, cmd, error):
+        """After a safe missed click, tell the planner how to retry it once."""
+        s = self.executor.s
+        store = getattr(s, "click_memory", None)
+        code = error.split(":")[0].strip()
+        control = self._click_control(cmd)
+        if store is None or control is None or code not in click_failure.RETRY_ONCE_ERRORS:
+            return
+        if self._replay_attempts != 0:
+            return
+        plan = store.replay_plan(self.notes_app() or "", control[0], code, self._replay_attempts)
+        if not plan.get("retry"):
+            return
+        self._replay_attempts += 1
+        known = plan.get("control")
+        if isinstance(known, dict):
+            hint = f"Retry once with the control that worked before: {known['role']} {known['label']!r}."
+        else:
+            hint = "Retry once on the new screenshot."
+        self.feedback.append(f"{cmd.raw} missed ({code}); {hint}")
 
     def notes_app(self):
         """The target app when the session has one (input goes only there),
@@ -670,6 +721,8 @@ class SessionBrain(Brain):
             # goes on. Interrupting here dropped the turn's `done` (public #938).
             return
         if error or timing.extra.get("verdict") == "deny":
+            if error:
+                self._note_click_failure(cmd, error)
             self._done_summary = None
             # A previous click may have succeeded. Its screen cannot verify the refused step.
             self._refused_turn = True
@@ -708,7 +761,9 @@ class SessionBrain(Brain):
             await s.publish_tasks()
         elif cmd.verb in MUTATING:
             self._recoveries = 0
+            self._replay_attempts = 0
             self._refused_line = None
+            self._remember_click(cmd)
             if self.recording is not None and timing.extra.get("verdict") in ("allow", "confirm"):
                 hit = None
                 if cmd.verb in COORD_VERBS:

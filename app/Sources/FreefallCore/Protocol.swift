@@ -38,6 +38,7 @@ public enum EventType {
     public static let confirmRequest = "confirm.request"
     public static let inkDraw = "ink.draw"
     public static let say = "say"
+    public static let modeChanged = "mode.changed"
     public static let taskUpdated = "task.updated"
     public static let clockReport = "clock.report"
     public static let error = "error"
@@ -619,6 +620,18 @@ public struct InkDraw: Codable, Equatable, Sendable {
 }
 
 public struct SayEvent: Codable, Equatable, Sendable { public var text: String }
+
+/// A mode switch from the local extras: HUD accent and title.
+public struct ModeChanged: Codable, Equatable, Sendable {
+    public var mode: String
+    public var title: String
+    public var hud_color: String
+    public init(mode: String, title: String, hudColor: String) {
+        self.mode = mode
+        self.title = title
+        self.hud_color = hudColor
+    }
+}
 
 public struct RoutineStep: Codable, Equatable, Sendable {
     public var action: String

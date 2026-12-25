@@ -4,6 +4,14 @@ import SwiftUI
 /// Freefall design tokens. Every colour, font,
 /// radius, spring and timing used by the overlay and the app comes from here.
 public enum Theme {
+    /// A hex colour from a local mode (`#RRGGBB` or `#RRGGBBAA`), or nil when invalid.
+    public static func accent(hex: String) -> Color? {
+        let s = hex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard s.count == 6 || s.count == 8, let rgb = UInt32(s.prefix(6), radix: 16) else { return nil }
+        let a = s.count == 8 ? CGFloat((UInt32(s.suffix(2), radix: 16) ?? 255)) / 255 : 1
+        return Color(nsColor: NSColor(hex: rgb, alpha: a))
+    }
+
     /// Light/dark colour from two hex values (alpha optional).
     static func dynamic(_ light: UInt32, _ dark: UInt32, la: CGFloat = 1, da: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { app in
@@ -45,6 +53,16 @@ public enum Theme {
         }
         public static func body(for s: BuddyState) -> LinearGradient {
             LinearGradient(colors: colors(for: s), startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        /// Body colours for a mode accent; waiting and error keep their warning colours.
+        public static func colors(for s: BuddyState, accent: Color) -> [Color] {
+            switch s {
+            case .waiting, .paused, .error: return colors(for: s)
+            default: return [accent.opacity(0.85), accent, accent.opacity(0.80)]
+            }
+        }
+        public static func body(for s: BuddyState, accent: Color) -> LinearGradient {
+            LinearGradient(colors: colors(for: s, accent: accent), startPoint: .topLeading, endPoint: .bottomTrailing)
         }
         /// Altitude: high (cool) to horizon (warm), for onboarding art.
         public static let altitude = LinearGradient(
@@ -146,12 +164,14 @@ public enum BuddyState: String, CaseIterable, Sendable {
         }
     }
 
-    public var dot: Color {
+    public var dot: Color { dot(accent: Theme.Palette.canopy) }
+
+    public func dot(accent: Color) -> Color {
         switch self {
         case .waiting, .paused: return Theme.Palette.hold
         case .error: return Theme.Palette.cutaway
         case .done: return Theme.Palette.landed
-        default: return Theme.Palette.canopy
+        default: return accent
         }
     }
 }

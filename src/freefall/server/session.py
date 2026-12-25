@@ -11,7 +11,9 @@ import uuid
 from collections import deque
 from contextlib import AsyncExitStack, contextmanager, suppress
 from dataclasses import asdict, replace
+from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image
 
@@ -41,6 +43,10 @@ from ..capture.ring import FrameRing
 from ..clock import SessionClock
 from ..commands import MAX_TYPE_CHARS, quote
 from ..decide import Question, get_decider
+from ..extras import failure as click_failure
+from ..extras import modes as extras_modes
+from ..extras import voice as extras_voice
+from ..extras import watchme
 from ..providers import get_provider
 from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
@@ -419,6 +425,10 @@ class Session:
         self.memory = ""
         self.user_tasks = set()  # task ids the user started in the app (origin "user")
         self.routines = {}  # supplied by this client only, never read from another session
+        self._taught_keys = set()  # extras routines loaded from this Mac's data folder
+        self.extras_dir = getattr(cfg, "data_dir", str(Path.home() / ".freefall"))
+        self.click_memory = click_failure.ClickMemory(self.extras_dir)
+        self.heartbeat_task = None
         self.displays = {}  # display id -> session.create display info (origin, size in points)
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
@@ -545,6 +555,15 @@ class Session:
             **({"owner_proof": self.owner_proof} if self.owner_proof else {}),
         )
         await self.emit("computer.label.updated", label=self.status)
+        # The Mac app's owner session runs the free local heartbeat in the
+        # background. It reads only local facts and respects quiet hours.
+        wants_heartbeat = getattr(self.cfg, "heartbeat", None)
+        if wants_heartbeat is None:
+            wants_heartbeat = (
+                self.owner and "routines" in self.capabilities and resolve_platform(self.platform) == "macos"
+            )
+        if wants_heartbeat:
+            self.start_heartbeat()
         if self.warming is None and split_spec(self.cfg.provider)[0] in WARM_VENDORS:
             self.warming = asyncio.create_task(self.warm_provider())
 
@@ -924,6 +943,8 @@ class Session:
                 if "routines" not in self.capabilities:
                     raise ValueError("routines unavailable")
                 self.routines = routines.catalog(d)
+                self._taught_keys = set()
+                self.load_taught_routines()
             case "memory.set":
                 text = d.get("text")
                 if not isinstance(text, str) or len(text) > MAX_MEMORY_CHARS:
@@ -1177,6 +1198,10 @@ class Session:
         self.validate_mode(mode or self.mode)
         routine = None
         if user and key is None and provider is None:
+            request = extras_voice.match(text)
+            if request is not None:
+                return self.start_voice(text, request, mode, decider, user=user)
+            self.load_taught_routines()
             routine = routines.match(self.routines, text)
             if routine and (
                 not self.private_capture or routine.target != self.target_app or (mode or self.mode) == "guide"
@@ -1425,6 +1450,149 @@ class Session:
             f"no app or folder is named “{name}”. For a website, say its address (“open example.com”); "
             "for anything else, say it in more words so the model plans it"
         )
+
+    def load_taught_routines(self):
+        """Merge taught routines saved on this Mac with any the client sent."""
+        for key in self._taught_keys:
+            self.routines.pop(key, None)
+        self._taught_keys = set()
+        try:
+            taught = watchme.load_all(self.extras_dir)
+        except (ValueError, OSError):
+            return
+        for key, (_name, routine) in taught.items():
+            if key not in self.routines:
+                self.routines[key] = routine
+                self._taught_keys.add(key)
+
+    def start_voice(self, text, request, mode=None, decider=None, user=False):
+        """Run a local extra request as a task of its own; no model is called."""
+        self.mode = mode or self.mode
+        t = self.tasks.add(text, activate=True)
+        if user:
+            self.user_tasks.add(t.id)
+        if self.telemetry:
+            self.telemetry.event("task_start", task_id=t.id, mode=self.mode, extras=request.kind)
+        self.stopped.discard(t.id)
+        self.asked.discard(t.id)
+        self.current = t.id
+        self.job = asyncio.create_task(self.run_voice(t, request, decider))
+        return self.describe(t)
+
+    async def run_voice(self, t, request, decider=None):
+        """Say and do one local extra request: mode, memory, brief or call."""
+        try:
+            async with asyncio.timeout(self.cfg.max_seconds):
+                await self.publish_tasks()
+                await self.label("Thinking")
+                say_text = ""
+                lines: tuple[str, ...] = ()
+                if request.kind == "mode" and request.mode is not None:
+                    mode = request.mode
+                    extras_modes.save(mode, self.extras_dir)
+                    await self.emit("mode.changed", mode=mode.key, title=mode.title, hud_color=mode.hud_color)
+                    say_text = mode.say
+                    lines = extras_voice.mode_actions(mode)
+                elif request.kind == "memory":
+                    say_text = await asyncio.to_thread(extras_voice.answer_memory, request.query, self.extras_dir)
+                elif request.kind in ("brief", "call"):
+                    say_text, lines = await asyncio.to_thread(
+                        extras_voice.call_reply, request.name, self.extras_dir, dial=request.kind == "call"
+                    )
+                if say_text:
+                    await self.emit("say", text=say_text)
+                    self.tasks.note(say_text[:300], t.id)
+                if lines:
+                    await self.run_voice_actions(t, lines, decider)
+        except asyncio.CancelledError:
+            await self._cancelled_job(t)
+            raise
+        except AgentActing as exc:
+            self.stopped.add(t.id)
+            self.tasks.note(str(exc), t.id)
+            await self.emit("error", code=acting_code(exc), message=str(exc))
+        except TimeoutError:
+            self.stopped.add(t.id)
+            message = "Task exceeded its time limit"
+            self.tasks.note(message, t.id)
+            await self.emit("error", code="timeout", message=message)
+        except Exception as exc:
+            await self.task_crashed(t, exc)
+        finally:
+            self.tasks.done(t.id)
+            if self.current == t.id:
+                self.current = None
+            await self.publish_tasks()
+            await self.label("Listening")
+
+    async def run_voice_actions(self, t, lines, decider=None):
+        """Run a mode's or call's app-open lines through the ordinary safety gate.
+
+        No screen frame or a held screen skips only the optional app open: the
+        spoken answer and any HUD change already happened.
+        """
+        frame = self.ring.newest()
+        if frame is None:
+            with suppress(Exception):
+                frame = await self.ring.wait_first(1.0)
+        if frame is None:
+            self.tasks.note("No screen frame yet; app open was skipped.", t.id)
+            return
+        b = self.brain(decider=decider, model=NoModel())
+        if (why := await b._wait_frames()) is not None:
+            self.tasks.note(f"App open skipped: the app stopped sending the screen ({why}).", t.id)
+            return
+        try:
+            await b.raw(list(lines), untasked=False)
+        except ValueError as exc:
+            self.tasks.note(f"App open skipped: {exc}"[:300], t.id)
+            return
+        failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
+        if failed:
+            why = failed[0].extra.get("error") or "blocked by the safety gate"
+            self.tasks.note(f"App open skipped: {why}"[:300], t.id)
+
+    def start_heartbeat(self):
+        if self.heartbeat_task is not None and not self.heartbeat_task.done():
+            return
+        self.heartbeat_task = asyncio.create_task(self.heartbeat_loop())
+
+    async def stop_heartbeat(self):
+        task, self.heartbeat_task = self.heartbeat_task, None
+        if task is not None and not task.done():
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    async def heartbeat_loop(self):
+        from ..extras import heartbeat as heartbeat_mod
+
+        interval = max(1.0, float(getattr(self.cfg, "heartbeat_interval_s", 60)))
+        beat = heartbeat_mod.Heartbeat(state_path=Path(self.extras_dir) / heartbeat_mod.FILE_NAME)
+        while True:
+            try:
+                await self.heartbeat_tick(heartbeat=beat)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # a failed local check must not end the session
+                log(f"heartbeat: {type(exc).__name__}")
+            await asyncio.sleep(interval)
+
+    async def heartbeat_tick(self, *, now=None, snapshot=None, heartbeat=None):
+        """One local heartbeat check; the current mode's quiet hours win."""
+        from ..extras import heartbeat as heartbeat_mod
+
+        now = now or datetime.now()
+        mode = extras_modes.current(self.extras_dir)
+        if mode.quiet_hours and heartbeat_mod.in_quiet_hours(now, *mode.quiet_hours):
+            return None
+        beat = heartbeat or heartbeat_mod.Heartbeat(state_path=Path(self.extras_dir) / heartbeat_mod.FILE_NAME)
+        snap = snapshot if snapshot is not None else await asyncio.to_thread(heartbeat_mod.collect)
+        message = beat.check(snap, now)
+        if message:
+            await self.emit("say", text=message)
+            log(f"heartbeat: {message[:120]}")
+        return message
 
     def start_instant(self, text, intent, mode=None, decider=None, user=False):
         """Run an instant command as a task of its own (src/freefall/instant.py)."""
@@ -1820,6 +1988,7 @@ class Session:
             if self.capture:
                 cleanup.callback(self.capture.stop)
             cleanup.push_async_callback(self.live_stop, notify=False)
+            cleanup.push_async_callback(self.stop_heartbeat)
             if self.warming and not self.warming.done():
                 self.warming.cancel()  # a half-started app-server is closed by shared_client
                 with suppress(asyncio.CancelledError):

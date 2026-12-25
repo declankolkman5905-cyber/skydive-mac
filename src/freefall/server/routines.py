@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from ..brain.loop import RunResult
 from ..clock import ActionTiming
 from ..tasks.routines import Routine, RoutineError
@@ -41,13 +43,24 @@ def catalog(data: dict) -> dict[str, Routine]:
 
 
 def match(routines: dict[str, Routine], text: str, *, exact: bool = False) -> Routine | None:
-    verb, _, name = _key(text).partition(" ")
-    if verb != "run":
-        return None
+    phrase = _key(text)
+    verb, _, name = phrase.partition(" ")
+    if exact:
+        return routines.get(name) if verb == "run" else None
     # Speech transcription often adds a final period. Prefer the exact name.
-    if exact or name in routines:
-        return routines.get(name)
-    return routines.get(name.removesuffix("."))
+    if verb == "run" and name in routines:
+        return routines[name]
+    if verb == "run" and name.removesuffix(".") in routines:
+        return routines[name.removesuffix(".")]
+    # Taught routines also answer "run my weekly report routine", "do the
+    # weekly report routine", and a polite "please run ...".
+    m = re.fullmatch(r"(?:please\s+)?(?:run|do|replay)\s+(?:my\s+|the\s+)?(.+?)(?:\s+routine)?[.!?]*", phrase)
+    if not m:
+        return None
+    for candidate in (m.group(1), m.group(1).removesuffix(" routine")):
+        if candidate in routines:
+            return routines[candidate]
+    return None
 
 
 async def replay(brain, routine: Routine) -> RunResult | None:

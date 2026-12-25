@@ -92,6 +92,8 @@ public final class BuddyModel: ObservableObject {
 
     @Published public var state: BuddyState = .idle
     @Published public var labelText: String = ""
+    /// The local mode's HUD skin (accent colour and title).
+    @Published public private(set) var mode: ModeSkin = .normal
     @Published public private(set) var pose = Pose()
     @Published public var bubble: Bubble?
     @Published public var confirm: Confirm?
@@ -126,6 +128,14 @@ public final class BuddyModel: ObservableObject {
     public static var now: Double { CACurrentMediaTime() }
 
     // MARK: - Commands from the session
+
+    public func setMode(_ skin: ModeSkin) {
+        if skin != mode { mode = skin }
+    }
+
+    public func setMode(key: String, title: String? = nil, hudColor: String? = nil) {
+        setMode(ModeSkin(key: key, title: title, hudColor: hudColor))
+    }
 
     public func setLabel(_ label: String, detail: String? = nil) {
         let s = BuddyState(label: label)
