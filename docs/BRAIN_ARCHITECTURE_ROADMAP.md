@@ -43,6 +43,11 @@ The "brain" should be a routing and orchestration layer around existing provider
 - Inspect CI failures individually. The dependency-review check can require repository dependency-graph permission; a 403 from that endpoint is not evidence of a dependency vulnerability.
 - Do not merge while relevant tests or the Mac build are failing.
 
+### Implemented slice — opt-in local memory in planning
+
+- Set `memory_hints = true` (off by default; a working-folder `./freefall.toml` cannot turn it on) to let the planner prompt include up to three short excerpts from the existing local memory index that match the current task. Preview them with `freefall-extras memory recall "query"`. See [MEMORY_RECALL.md](MEMORY_RECALL.md).
+- Excerpts go only to the configured planner provider and stay out of run logs. The safety gate, confirmations and the no-key Demo path are unchanged. No new packages, model weights or downloads.
+
 ### Phase 1 — local-first capability router
 
 - Add a small routing decision based on task complexity and available capabilities.

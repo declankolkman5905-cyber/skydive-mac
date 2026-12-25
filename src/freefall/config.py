@@ -120,6 +120,9 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Per-app notes go into the planner prompt: a user who turned them off
         # keeps them off whatever a cloned repo says.
         "app_notes",
+        # Local memory excerpts go into the planner prompt: a cloned repo
+        # cannot turn them on.
+        "memory_hints",
         # Sent as-is to OpenAI-compatible servers: on a paid endpoint a higher
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
@@ -293,6 +296,12 @@ class Config:
     # model only for the app they are written for. False: never sent. A
     # client can turn them off per session (session.create `app_notes: false`).
     app_notes: bool = True
+    # Local memory in task planning (off by default): the planner prompt gets
+    # up to three short excerpts from data_dir/memory-index.json that match
+    # the task (docs/MEMORY_RECALL.md). Excerpts go to whichever planner
+    # provider is selected and never into run logs. Building the index and
+    # querying it need local Ollama. False: memory is never added.
+    memory_hints: bool = False
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
