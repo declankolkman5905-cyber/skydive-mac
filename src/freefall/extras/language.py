@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -64,17 +65,56 @@ DEFAULT_VOICES: dict[str, str] = {
 }
 
 # High-signal stopwords for lightweight offline Latin-script detection.
+# Compared after accent folding, so "cómo" matches "como".
 _STOPWORDS: dict[str, frozenset[str]] = {
-    "en": frozenset({"the", "and", "is", "are", "you", "that", "for", "with", "this", "what", "please", "have"}),
-    "es": frozenset({"el", "la", "los", "las", "que", "por", "para", "con", "una", "como", "hola", "gracias"}),
-    "fr": frozenset({"le", "la", "les", "des", "est", "pour", "avec", "vous", "une", "bonjour", "merci", "pas"}),
-    "de": frozenset({"der", "die", "das", "und", "ist", "nicht", "mit", "ein", "eine", "bitte", "danke", "wie"}),
-    "it": frozenset({"il", "lo", "gli", "che", "per", "con", "una", "sono", "ciao", "grazie", "non", "come"}),
-    "pt": frozenset({"os", "as", "que", "para", "com", "uma", "nao", "voce", "ola", "obrigado", "como", "muito"}),
-    "nl": frozenset({"het", "een", "van", "voor", "met", "niet", "dat", "zijn", "hallo", "bedankt", "hoe", "wat"}),
+    "en": frozenset({
+        "the", "and", "is", "are", "you", "that", "for", "with", "this", "what", "please", "have",
+        "to", "a", "an", "it", "of", "on", "in", "my", "me", "do", "can", "why", "who", "when",
+        "where", "how", "thanks", "thank", "hello", "hi", "hey", "about", "draft", "email",
+        "computer", "battery", "system", "turn", "research", "repeat",
+    }),
+    "es": frozenset({
+        "el", "la", "los", "las", "que", "por", "para", "con", "una", "como", "hola", "gracias",
+        "buenos", "buenas", "dias", "estas", "bien", "es", "de", "en", "mi", "tu", "puedes", "quiero",
+        "cambia", "idioma", "correo", "sistema", "bateria", "apagar", "encender", "computadora",
+        "repito", "repite", "investiga", "redacta",
+    }),
+    "fr": frozenset({
+        "le", "la", "les", "des", "est", "pour", "avec", "vous", "une", "bonjour", "merci", "pas",
+        "et", "de", "en", "mon", "je", "tu", "peux", "changer", "langue", "ordinateur", "batterie",
+        "bonsoir", "salut", "comment", "allez", "va", "repete", "recherche", "redige",
+    }),
+    "de": frozenset({
+        "der", "die", "das", "und", "ist", "nicht", "mit", "ein", "eine", "bitte", "danke", "wie",
+        "geht", "es", "dir", "ich", "du", "mein", "kannst", "sprache", "computer", "akku", "hallo",
+        "guten", "tag", "system", "wiederhole", "recherchiere", "schreibe",
+    }),
+    "it": frozenset({
+        "il", "lo", "gli", "che", "per", "con", "una", "sono", "ciao", "grazie", "non", "come",
+        "bene", "computer", "batteria", "sistema", "cambiare", "lingua", "buongiorno", "ripeti",
+        "cerca", "scrivi",
+    }),
+    "pt": frozenset({
+        "os", "as", "que", "para", "com", "uma", "nao", "voce", "ola", "obrigado", "como", "muito",
+        "bom", "dia", "correio", "sistema", "bateria", "computador", "mudar", "idioma", "tudo",
+        "repete", "pesquisa", "escreva",
+    }),
+    "nl": frozenset({
+        "het", "een", "van", "voor", "met", "niet", "dat", "zijn", "hallo", "bedankt", "hoe", "wat",
+        "goed", "morgen", "computer", "batterij", "systeem", "veranderen", "taal", "alsjeblieft",
+        "herhaal", "onderzoek", "schrijf",
+    }),
 }
 
 _WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]+")
+# Emails and URLs must not look like foreign words (e.g. ".com" as Portuguese "com").
+_EMAIL_OR_URL_RE = re.compile(r"(?:https?://\S+|www\.\S+|\S+@\S+\.\S+)", re.I)
+
+
+def _fold(text: str) -> str:
+    """Lowercase and strip accents for stopword matching."""
+    norm = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(ch for ch in norm if not unicodedata.combining(ch))
 
 
 class LanguageError(ValueError):
@@ -183,7 +223,8 @@ def detect(text: str) -> str:
             return "th"
         if 0x0400 <= cp <= 0x04FF:
             return "ru"
-    words = [w.casefold() for w in _WORD_RE.findall(sample)]
+    scrubbed = _EMAIL_OR_URL_RE.sub(" ", sample)
+    words = [_fold(w) for w in _WORD_RE.findall(scrubbed)]
     if not words:
         return "en"
     best_code = "en"
