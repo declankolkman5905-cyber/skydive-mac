@@ -46,6 +46,8 @@ ollama pull nomic-embed-text        # free local embeddings
 .venv/bin/python -m freefall.extras routine teach Invoices --seconds 20
 .venv/bin/python -m freefall.extras heartbeat --allow meetings,battery,mail
 .venv/bin/python -m freefall.extras call Maya        # add --call to open FaceTime
+.venv/bin/python -m freefall.extras workflow save email 'open "Mail"' 'type "Hello {value}"'
+.venv/bin/python -m freefall.extras workflow run email --value Maya
 ```
 
 After `make app`, `freefall-extras` is the same command.
@@ -58,6 +60,7 @@ After `make app`, `freefall-extras` is the same command.
 - **Failure replay.** Records which control worked for a click in `~/.freefall/click-memory.json` and gives the pilot a one-time retry hint (fresh screenshot, re-inspect, use the known control) only after safe failures such as `stale_target` or `no_target_app`.
 - **Call mode.** `call NAME` builds a brief from your local memory index, finds a phone or email in Contacts, and opens a `facetime://` link only when you pass `--call`. In the app, say `brief me on NAME` for the local card, or `call NAME` to hear the brief and open the FaceTime app (no paid calling service).
 - **Mode switches.** `mode suit`, `mode study`, `mode red alert` and `mode normal` save the active mode and print the HUD colour, spoken line, app list and rules; `study` also lists a blocklist and quiet hours. In the app, say `suit up`, `study mode`, `red alert` or `normal` to switch the HUD accent and mode title, save `~/.freefall/mode.json` and run the mode's app actions.
+- **Named workflows.** `workflow save NAME 'command' ['command', ...]` stores a short list of ordinary command lines (`open`, `type`, `press`, `say`, `wait`, `note`) in `~/.freefall/workflows.json`; put `{value}` inside a double-quoted argument to make the workflow take a value. `workflow run NAME --value Maya` prints the lines with the value filled in (`list`, `show NAME` and `delete NAME` manage them; the command line never runs anything itself). In the app, type or say `save workflow mail ["open \"Mail\"", "type \"Hi {value}\""]`, then `run workflow mail with Maya`, `list workflows` or `delete workflow mail`. The value is escaped for the quoted argument it goes into, so it stays literal text and can never add a command or a line; the rendered lines then go through the same parser and safety gate as any other command. A malformed save or an unknown verb is refused when saving, and is never saved half-checked.
 - **Barge-in.** The talk shortcut already stops the current narration before it listens, so you can cut the companion off and speak at any time.
 
 Live permission prompts (Accessibility, Automation, Calendar, Contacts) and the overlay ring still need a quick check on a real Mac desktop. The Python extras have offline tests in `tests/test_extras_*.py` (including `tests/test_extras_wiring.py`), and the ring and mode skins have Swift tests in `app/Tests/FreefallClientTests/PilotRingTests.swift` and `ModeSkinTests.swift`.
