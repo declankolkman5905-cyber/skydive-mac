@@ -14,6 +14,8 @@ public enum Theme {
 
     public enum Palette {
         public static let canopy = dynamic(0xFF6233, 0xFF7246)
+        /// Gold ring drawn over the control the companion is about to act on.
+        public static let pilot = dynamic(0xE6B422, 0xFFD24A)
         public static let canopyHi = dynamic(0xFF8F61, 0xFF9C73)
         public static let canopyDeep = dynamic(0xE34A1C, 0xF0582B)
         public static let canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)

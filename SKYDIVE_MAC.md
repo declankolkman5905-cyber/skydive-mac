@@ -32,6 +32,36 @@ On first open, macOS asks for Screen Recording, Accessibility and Microphone acc
 
 The language data, Python dict and Swift picker are kept in sync by `tests/test_language_catalog.py`. The Python doctor JSON tests and existing doctor tests pass locally in a Python 3.12 virtual environment. Everything else comes from upstream Freefall at commit `3e3ff81`. This fork has not been compiled on a Mac in this environment; run `make app` and `make test` before you rely on it.
 
+## Free extras built into this fork
+
+These extras add no paid service, key or subscription. They use macOS Accessibility, AppleScript, local files and **local Ollama only**. Remote Ollama URLs are refused before any request is sent.
+
+```bash
+ollama pull llama3.2               # free local brain for homework and memory search
+ollama pull nomic-embed-text        # free local embeddings
+.venv/bin/python -m freefall.extras mode suit
+.venv/bin/python -m freefall.extras homework "Explain fractions"
+.venv/bin/python -m freefall.extras memory index
+.venv/bin/python -m freefall.extras memory search tax receipt
+.venv/bin/python -m freefall.extras routine teach Invoices --seconds 20
+.venv/bin/python -m freefall.extras heartbeat --allow meetings,battery,mail
+.venv/bin/python -m freefall.extras call Maya        # add --call to open FaceTime
+```
+
+After `make app`, `freefall-extras` is the same command.
+
+- **On-screen rings.** Before a piloted click, double-click, drag or pointer preview, the overlay draws a short glowing gold ring over the real control and keeps flying the pointer to it. Frames come from the Accessibility snapshot; code is in `app/Sources/FreefallClient/ClientSession.swift` and `UI/Overlay.swift`.
+- **Watch me once.** `routine teach NAME --seconds 20` records clicks with a Quartz event tap and Accessibility hit-testing, then saves a named routine in the existing routine format (no typed text or secrets are stored). Review it with `routine show NAME`, remove it with `routine delete NAME`.
+- **Proactive heartbeat.** Checks frontmost app, battery, next calendar event and unread mail, speaks only for what you allow, and respects quiet hours (default 22:00-08:00) and cooldowns. Use `--watch 60` to check every minute.
+- **Homework critic loop.** Outline, draft, self-critique and revise with local Ollama; the saved Markdown file includes a `## Teacher's notes` section in `~/.freefall/homework`.
+- **Local memory search.** Indexes `~/Documents` text files, Apple Notes, Mail (`.emlx`) and Safari bookmarks/tabs with `nomic-embed-text`, then ranks results offline in `~/.freefall/memory-index.json`.
+- **Failure replay.** Records which control worked for a click and gives the pilot a one-time retry plan (fresh screenshot, re-inspect, use the known control) only for safe failures such as `stale_target` or `no_target_app`.
+- **Call mode.** `call NAME` builds a brief from your local memory index, finds a phone or email in Contacts, and opens a `facetime://` link only when you pass `--call`.
+- **Mode switches.** `mode suit`, `mode study`, `mode red alert` and `mode normal` save the active mode and print the HUD colour, spoken line, app list and rules; `study` also lists a blocklist and quiet hours.
+- **Barge-in.** The talk shortcut already stops the current narration before it listens, so you can cut the companion off and speak at any time.
+
+Live permission prompts (Accessibility, Automation, Calendar, Contacts) and the overlay ring still need a quick check on a real Mac desktop. The Python extras have offline tests in `tests/test_extras_*.py`, and the ring geometry has Swift tests in `app/Tests/FreefallClientTests/PilotRingTests.swift`.
+
 ## Models and cost
 
 Freefall works with any model: OpenAI, Anthropic, Gemini, OpenRouter, your ChatGPT plan through Codex CLI, Ollama, LM Studio, vLLM or an OpenAI-compatible server. You can try it with the scripted demo model and no key:

@@ -148,7 +148,9 @@ struct InkLayer: View {
                 }
                 switch ink.shape {
                 case "circle":
-                    c.stroke(Path(ellipseIn: r), with: .color(ink.color), lineWidth: 3)
+                    let p = Path(ellipseIn: r)
+                    c.stroke(p, with: .color(ink.color.opacity(0.35)), lineWidth: 9)
+                    c.stroke(p, with: .color(ink.color), lineWidth: 3)
                 case "highlight":
                     let p = Path(roundedRect: r.insetBy(dx: -3, dy: -3), cornerRadius: 6)
                     c.fill(p, with: .color(ink.color.opacity(0.14)))

@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import FreefallCore
+import SwiftUI
 
 public struct SessionConfig {
     public var brainURL = URL(string: Freefall.defaultBrainURL)!
@@ -1158,9 +1159,39 @@ public final class ClientSession {
     /// out confirmation, a withdrawn line or Stop takes it back
     /// (`BuddyModel.cancelPreview`).
     func preview(_ s: SafetyEvent) {
+        let mapping = s.frame_seq.flatMap { frames[$0] } ?? latest
         guard !takeoverPending, !stopped, config.flyToTargets, let o = overlay,
-              let p = Self.previewPoint(s, mapping: s.frame_seq.flatMap { frames[$0] } ?? latest) else { return }
+              let p = Self.previewPoint(s, mapping: mapping) else { return }
+        showPilotRing(Self.pointRing(p), mapping: mapping)
         o.model.preview(to: p)
+    }
+
+    /// The gold ring around a control's Accessibility frame, padded a little.
+    static func pilotRingRect(_ frame: [Double]) -> CGRect? {
+        guard frame.count == 4, frame.allSatisfy({ $0.isFinite }) else { return nil }
+        let r = CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
+        guard !r.isNull, !r.isEmpty, r.width <= 10_000, r.height <= 10_000 else { return nil }
+        return r.insetBy(dx: -6, dy: -6)
+    }
+
+    /// A small ring around a point command.
+    static func pointRing(_ p: CGPoint) -> CGRect {
+        CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
+    }
+
+    /// Whether a command acts at a point on screen (so the ring shows there).
+    static func actsAtPoint(_ c: Command) -> Bool {
+        switch c {
+        case .move, .click, .double, .drag: return true
+        default: return false
+        }
+    }
+
+    /// Show a short gold target ring where the companion is about to act.
+    func showPilotRing(_ rect: CGRect, mapping m: Mapping?) {
+        guard let o = overlay, !stopped else { return }
+        o.model.draw(.init(shape: "circle", rect: rect, color: Theme.Palette.pilot, until: BuddyModel.now + 1.1,
+                           text: nil, clip: inkClip(m)))
     }
 
     /// The global point a `computer.safety.started` target names, or nil.
@@ -1430,10 +1461,12 @@ public final class ClientSession {
             finish(cmd, out)
             return
         }
-        // The action runs now; the Drop flies to the target alongside it.
-        if let pt = command.point, let m = mapping, let o = overlay, config.flyToTargets {
+        // The action runs now; the Drop flies to the target alongside it, with
+        // a gold ring over the spot, so every pilot action is easy to follow.
+        if let pt = command.point, let m = mapping {
             let g = m.toGlobal(Double(pt.x), Double(pt.y))
-            o.model.fly(to: CGPoint(x: g.x, y: g.y))
+            if Self.actsAtPoint(command) { showPilotRing(Self.pointRing(CGPoint(x: g.x, y: g.y)), mapping: m) }
+            if let o = overlay, config.flyToTargets { o.model.fly(to: CGPoint(x: g.x, y: g.y)) }
         }
         work.async { [weak self] in
             // Stopped while this waited on the queue: post nothing.
@@ -1457,8 +1490,11 @@ public final class ClientSession {
             return
         }
         let mapping = latest
-        if let o = overlay, let c = entry.snapshot.center, config.flyToTargets, !command.isShow {
-            o.model.fly(to: CGPoint(x: c.x, y: c.y))
+        if !command.isShow {
+            if let ring = Self.pilotRingRect(entry.snapshot.frame) { showPilotRing(ring, mapping: mapping) }
+            if let o = overlay, let c = entry.snapshot.center, config.flyToTargets {
+                o.model.fly(to: CGPoint(x: c.x, y: c.y))
+            }
         }
         work.async { [weak self] in
             // Stopped while this waited on the queue: post nothing.

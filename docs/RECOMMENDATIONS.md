@@ -9,6 +9,7 @@ These come from comparing [Freefall](https://github.com/walidboulanouar/freefall
 3. This recommendation list.
 4. A root guide ([SKYDIVE_MAC.md](../SKYDIVE_MAC.md)) and a clearer repo description so the macOS purpose is obvious.
 5. `freefall doctor --json`: one JSON object with `healthy`, `checks` (`name`, `status` is `ok`, `missing` or `warn`, `text`, `fix`), `fixes` and `notes`. It works with `--ping` and exits 1 when a fix is needed. The code is in `src/freefall/doctor_json.py`, with tests in `tests/test_doctor_json.py`.
+6. Free local extras in `src/freefall/extras/` (`python -m freefall.extras`, console script `freefall-extras`): gold on-screen target rings, "watch me once" routines, proactive heartbeat, homework critic loop, local Ollama memory search, failure replay memory, call mode and mode switches. They use only macOS frameworks and local Ollama (remote URLs are refused), with tests in `tests/test_extras_*.py` and `app/Tests/FreefallClientTests/PilotRingTests.swift`. See [SKYDIVE_MAC.md](../SKYDIVE_MAC.md#free-extras-built-into-this-fork).
 
 ## Next steps, highest value first
 
