@@ -1,0 +1,36 @@
+name: apply-pilot-recommend-search
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/pilot-recommend-search
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, subprocess, tarfile
+          bundle = pathlib.Path('.pilot-bundle')
+          raw = b''
+          for part in sorted(bundle.glob('part-*.txt')):
+              raw += base64.b64decode(''.join(part.read_text().split()))
+          sha = hashlib.sha256(raw).hexdigest()
+          expected = 'ca4850117932571bed2e48f9be5f95d0a7b9de7ef10eac65f6a54ebf3450512d'
+          if sha != expected:
+              raise SystemExit(f'sha mismatch: {sha}')
+          bundle.joinpath('bundle.tar.xz').write_bytes(raw)
+          with tarfile.open(bundle / 'bundle.tar.xz') as tf:
+              tf.extract('patch.txt', path=bundle)
+          subprocess.run(['git', 'apply', '--index', str(bundle / 'patch.txt')], check=True)
+          subprocess.run(['git', 'rm', '-r', '--cached', '--quiet', '.pilot-bundle'], check=True)
+          PY
+          git config user.name "declankolkman5905-cyber"
+          git config user.email "declan.kolkman5905@gmail.com"
+          git commit -m "Add free web search and spoken recommendations"
+          git push origin HEAD:feat/pilot-recommend-search
