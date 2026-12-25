@@ -1,0 +1,46 @@
+name: One-shot free extras
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-free-extras.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Unpack and patch
+        run: |
+          cat tools/fe-part-aa tools/fe-part-ab tools/fe-part-ac tools/fe-part-ad tools/fe-part-ae tools/fe-part-af tools/fe-part-ag tools/fe-part-ah tools/fe-part-ai tools/fe-part-aj tools/fe-part-ak tools/fe-part-al tools/fe-part-am tools/fe-part-an tools/fe-part-ao > tools/free-extras.b64
+          echo "e83be003d3931e918a6299b908ece5ece015f31ae5583c41a0793494074dcc7a  tools/free-extras.b64" | sha256sum -c -
+          python3 - <<'PY'
+          import base64, io, lzma, pathlib, tarfile
+          raw = lzma.decompress(base64.b64decode(pathlib.Path("tools/free-extras.b64").read_text()))
+          with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as tf:
+              for m in tf.getmembers():
+                  if not m.isfile():
+                      continue
+                  name = m.name.lstrip("./")
+                  parts = pathlib.PurePosixPath(name).parts
+                  if not parts or ".." in parts or name.startswith("/"):
+                      raise SystemExit(f"bad path: {name}")
+                  dest = pathlib.Path(name)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(tf.extractfile(m).read())
+          PY
+          python3 tools/patch_extras_swift.py
+          rm -f tools/fe-part-*
+      - name: Commit and push
+        run: |
+          git config user.name "declankolkman5905-cyber"
+          git config user.email "declan.kolkman5905@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Add free local extras, gold pilot rings and docs"
+          git push
