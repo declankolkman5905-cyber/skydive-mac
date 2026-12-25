@@ -1,9 +1,12 @@
 import Foundation
 
-/// Companion settings: shortcuts, microphone, memory. Stored as one JSON
+/// Companion settings: shortcuts, microphone, memory, Alfred. Stored as one JSON
 /// value in UserDefaults so a new field never breaks older saved settings.
 /// Launch at login is not stored here: SMAppService is the source of truth.
 public struct CompanionSettings: Codable, Equatable, Sendable {
+    /// Allowed intervals (minutes) for Alfred's idle tea sip.
+    public static let allowedAlfredSipMinutes: [Int] = [1, 2, 3, 4, 5, 10]
+
     /// Hold to talk.
     public var talk = Shortcut.defaultTalk
     /// An extra stop shortcut. Esc twice always stops too and cannot be turned off.
@@ -15,6 +18,12 @@ public struct CompanionSettings: Codable, Equatable, Sendable {
     public var microphoneUID: String?
     /// Remember recent tasks and stated preferences (~/.freefall/memory.json).
     public var memoryEnabled = true
+    /// Show Alfred, the small butler side companion.
+    public var alfredEnabled = true
+    /// Screen edge Alfred is pinned to ("right" or "left").
+    public var alfredSide = "right"
+    /// Minutes between Alfred's idle tea sips (1, 2, 3, 4, 5 or 10; default 4).
+    public var alfredSipMinutes = 4
 
     public init() {}
 
@@ -51,7 +60,10 @@ public struct CompanionSettings: Codable, Equatable, Sendable {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.defaultsKey) }
     }
 
-    enum CodingKeys: String, CodingKey { case talk, stop, open, microphoneUID, memoryEnabled }
+    enum CodingKeys: String, CodingKey {
+        case talk, stop, open, microphoneUID, memoryEnabled
+        case alfredEnabled, alfredSide, alfredSipMinutes
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -62,6 +74,11 @@ public struct CompanionSettings: Codable, Equatable, Sendable {
         open = c.contains(.open) ? (try? c.decodeIfPresent(Shortcut.self, forKey: .open)) ?? nil : Shortcut.defaultOpen
         microphoneUID = try? c.decodeIfPresent(String.self, forKey: .microphoneUID)
         memoryEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .memoryEnabled)) ?? true
+        alfredEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .alfredEnabled)) ?? true
+        let rawSide = (try? c.decodeIfPresent(String.self, forKey: .alfredSide)) ?? "right"
+        alfredSide = rawSide == "left" ? "left" : "right"
+        let rawSip = (try? c.decodeIfPresent(Int.self, forKey: .alfredSipMinutes)) ?? 4
+        alfredSipMinutes = Self.allowedAlfredSipMinutes.contains(rawSip) ? rawSip : 4
         // A saved shortcut that became unsafe (rules tightened) falls back.
         if !ShortcutRules.allowed(talk) { talk = Shortcut.defaultTalk }
         if let s = stop, !ShortcutRules.allowed(s, other: talk) { stop = nil }
@@ -75,6 +92,9 @@ public struct CompanionSettings: Codable, Equatable, Sendable {
         try c.encode(open, forKey: .open)  // null when turned off, so it is not reset to the default
         try c.encodeIfPresent(microphoneUID, forKey: .microphoneUID)
         try c.encode(memoryEnabled, forKey: .memoryEnabled)
+        try c.encode(alfredEnabled, forKey: .alfredEnabled)
+        try c.encode(alfredSide, forKey: .alfredSide)
+        try c.encode(alfredSipMinutes, forKey: .alfredSipMinutes)
     }
 }
 
