@@ -1,5 +1,8 @@
 name: apply-pilot-recommend-search
 on:
+  push:
+    branches:
+      - feat/pilot-recommend-search
   workflow_dispatch:
 permissions:
   contents: write
