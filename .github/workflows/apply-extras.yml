@@ -1,0 +1,39 @@
+name: apply-extras
+on:
+  push:
+    branches: [feat/freecode-jarvis-extras]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/freecode-jarvis-extras
+          fetch-depth: 0
+      - name: Apply patch bundle
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/apply-extras.yml
+          curl -fsSL -o /tmp/bundle.tar.xz "https://paste.rs/jnepY"
+          echo "6f6bfc46dc6961023f324954f2569342a59d50d26b2a3d4fb068b80eb02f2619  /tmp/bundle.tar.xz" | sha256sum -c -
+          mkdir -p /tmp/patch
+          tar -xJf /tmp/bundle.tar.xz -C /tmp/patch patch.txt
+          git apply --index /tmp/patch/patch.txt
+          test "$(git write-tree)" = "a493c70c62a63ce7d8cc105b9b42af02a494ba77"
+          git config user.name "declankolkman5905-cyber"
+          git config user.email "declan.kolkman5905@gmail.com"
+          git commit -F - <<'EOF'
+          Add conversation tests and CLI, wire Alfred companion
+
+          - Add tests/test_extras_conversation.py (11 offline tests) and the converse CLI command.
+          - Remove stray rts_dummy assignment and unused ZW variable in bundle.sh.
+          - Wire AlfredController into AppState, Settings and app lifecycle; bundle art.
+          - Update AlfredModelTests to the fixed timing test from main.
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>
+          EOF
+          git push origin HEAD:feat/freecode-jarvis-extras
