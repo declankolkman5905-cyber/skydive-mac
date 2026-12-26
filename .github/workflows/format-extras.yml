@@ -1,0 +1,40 @@
+name: format-extras
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/freecode-jarvis-extras
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install pinned ruff
+        run: python -m pip install --disable-pip-version-check ruff==0.17.6
+      - name: Format and check
+        run: |
+          python -m ruff check .
+          python -m ruff format .
+          python -m ruff format --check .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/format-extras.yml
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "Format Python files for CI lint" -m "Apply ruff 0.17.6 format to the Python files that fail ci-lint, and remove the temporary formatter workflow."
+          git push origin HEAD:feat/freecode-jarvis-extras
