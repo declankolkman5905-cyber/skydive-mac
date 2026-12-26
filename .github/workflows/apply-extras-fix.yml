@@ -17,8 +17,8 @@ jobs:
         run: |
           set -euo pipefail
           git rm .github/workflows/apply-extras-fix.yml
-          curl -fsSL -o /tmp/bundle.tar.xz "https://paste.rs/LGeqV"
-          echo "b4a0d2f577b83374f0b9fce1cd9c372b62f3ff2f71f7be33abf6094369b2b371  /tmp/bundle.tar.xz" | sha256sum -c -
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/bundle.tar.xz "https://paste.rs/a2Z17"
+          echo "127ca8d2fcf2b045ee945346fd3927fdf2674ec086613e816d0879ae79f301d6  /tmp/bundle.tar.xz" | sha256sum -c -
           mkdir -p /tmp/patch
           tar -xJf /tmp/bundle.tar.xz -C /tmp/patch patch.txt
           git apply --index /tmp/patch/patch.txt
