@@ -49,7 +49,9 @@ def clean_phrase(phrase: str) -> str:
     if not cleaned:
         raise WakeWordError("Wake phrase cannot be empty.")
     if len(cleaned) > MAX_PHRASE_LEN or not _SAFE_PHRASE.fullmatch(cleaned):
-        raise WakeWordError(f"Invalid wake phrase {phrase!r}. Use 1-40 letters, numbers, spaces, hyphens or apostrophes.")
+        raise WakeWordError(
+            f"Invalid wake phrase {phrase!r}. Use 1-40 letters, numbers, spaces, hyphens or apostrophes."
+        )
     return cleaned
 
 
@@ -96,7 +98,9 @@ def save_config(data_dir: str | Path, config: WakeConfig) -> WakeConfig:
     validated = WakeConfig(enabled=bool(config.enabled), phrases=phrases, cooldown_seconds=cooldown)
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / FILE_NAME).write_text(json.dumps(validated.as_dict(), indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    (folder / FILE_NAME).write_text(
+        json.dumps(validated.as_dict(), indent=2, ensure_ascii=True) + "\n", encoding="utf-8"
+    )
     return validated
 
 

@@ -81,14 +81,7 @@ def draft_email(
     out_dir = Path(data_dir) / "drafts" / "email"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{stamp}-{_slug(clean_subject, 'email')}.md"
-    content = (
-        f"---\n"
-        f"to: {recipient}\n"
-        f"subject: {clean_subject}\n"
-        f"status: draft (not sent)\n"
-        f"---\n\n"
-        f"{clean_body}\n"
-    )
+    content = f"---\nto: {recipient}\nsubject: {clean_subject}\nstatus: draft (not sent)\n---\n\n{clean_body}\n"
     path.write_text(content, encoding="utf-8")
     return DraftResult(
         kind="email",

@@ -18,7 +18,13 @@ from pathlib import Path
 from typing import Callable
 
 from . import comms, diagnostics, language, research, smarthome, wakeword
-from .conversation_i18n import BASE as _T_BASE, T as _T, diag_reply as _diag_reply, lang_name as _lang_name, render as _render
+from .conversation_i18n import (
+    BASE as _T_BASE,
+    T as _T,
+    diag_reply as _diag_reply,
+    lang_name as _lang_name,
+    render as _render,
+)
 
 HISTORY_FILE = "conversation.json"
 MAX_TURNS = 20
@@ -26,7 +32,10 @@ MAX_TURNS = 20
 # ---------------------------------------------------------------------------
 # Intent patterns
 # ---------------------------------------------------------------------------
-_STOP_RE = re.compile(r"^(?:stop|cancel|never ?mind|quiet|hush|shut up|forget it|that'?s all|basta|para|arr[eê]te|\u0430\u0440\u0440\u0435\u0442)\b", re.I)
+_STOP_RE = re.compile(
+    r"^(?:stop|cancel|never ?mind|quiet|hush|shut up|forget it|that'?s all|basta|para|arr[eê]te|\u0430\u0440\u0440\u0435\u0442)\b",
+    re.I,
+)
 _REPEAT_RE = re.compile(
     r"^(?:repeat(?: that)?|say that again|what did you say|come again|again please|repite(?: eso)?|r[eé]p[eè]te|wiederhole|ripeti|repete|herhaal)\b",
     re.I,
@@ -350,7 +359,9 @@ class HandsFreeSession:
 
         if not command_text:
             reply = _render(lang_code, "listening")
-            return self._finish(raw, reply, lang_code, "listening", "listening", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "listening", "listening", {}, woke, True, False, speak, runner, t
+            )
 
         command = command_text.strip()
         # Strip leading punctuation/emoji so "¿qué puedes hacer?" / "🔥 hello" still match.
@@ -384,7 +395,9 @@ class HandsFreeSession:
                     t,
                 )
             reply = _render(lang_code, "nothing_to_repeat")
-            return self._finish(raw, reply, lang_code, "repeat", "nothing_to_repeat", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "repeat", "nothing_to_repeat", {}, woke, True, False, speak, runner, t
+            )
 
         # 3) Say that in <language> / switch language ----------------------
         if found := _SPEAK_IN_LANG_RE.fullmatch(match_cmd):
@@ -406,7 +419,9 @@ class HandsFreeSession:
                 elif _CANCEL_RE.match(match_cmd):
                     self.memory.clear_pending()
                     reply = _render(lang_code, "confirm_no")
-                    return self._finish(raw, reply, lang_code, "cancel", "confirm_no", {}, woke, True, False, speak, runner, t)
+                    return self._finish(
+                        raw, reply, lang_code, "cancel", "confirm_no", {}, woke, True, False, speak, runner, t
+                    )
                 else:
                     # Unrelated speech: the confirmation request lapses.
                     self.memory.clear_pending()
@@ -416,7 +431,9 @@ class HandsFreeSession:
             elif _CANCEL_RE.match(match_cmd):
                 self.memory.clear_pending()
                 reply = _render(lang_code, "confirm_no")
-                return self._finish(raw, reply, lang_code, "cancel", "confirm_no", {}, woke, True, False, speak, runner, t)
+                return self._finish(
+                    raw, reply, lang_code, "cancel", "confirm_no", {}, woke, True, False, speak, runner, t
+                )
             else:
                 return self._consume_pending(raw, command, lang_code, woke, confirm_risky, speak, runner, t)
 
@@ -448,7 +465,18 @@ class HandsFreeSession:
             self.memory.clear_pending()
             reply = _render(lang_code, "home_unknown", alias=candidate)
             return self._finish(
-                raw, reply, lang_code, "home_unknown", "home_unknown", {"alias": candidate}, woke, True, False, speak, runner, t
+                raw,
+                reply,
+                lang_code,
+                "home_unknown",
+                "home_unknown",
+                {"alias": candidate},
+                woke,
+                True,
+                False,
+                speak,
+                runner,
+                t,
             )
 
         # 7) Email drafting ------------------------------------------------
@@ -474,7 +502,9 @@ class HandsFreeSession:
             self.memory.clear_pending()
             self.memory.pending = "research_topic"
             reply = _render(lang_code, "ask_research_topic")
-            return self._finish(raw, reply, lang_code, "research", "ask_research_topic", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "research", "ask_research_topic", {}, woke, True, False, speak, runner, t
+            )
 
         if found := _RESEARCH_RE.match(match_cmd):
             self.memory.clear_pending()
@@ -482,7 +512,9 @@ class HandsFreeSession:
             if not topic:
                 self.memory.pending = "research_topic"
                 reply = _render(lang_code, "ask_research_topic")
-                return self._finish(raw, reply, lang_code, "research", "ask_research_topic", {}, woke, True, False, speak, runner, t)
+                return self._finish(
+                    raw, reply, lang_code, "research", "ask_research_topic", {}, woke, True, False, speak, runner, t
+                )
             return self._do_research(raw, topic, command, lang_code, woke, speak, runner, t)
 
         # 9) Smalltalk -----------------------------------------------------
@@ -496,13 +528,17 @@ class HandsFreeSession:
 
         if _CAPS_RE.fullmatch(match_cmd):
             reply = _render(lang_code, "capabilities")
-            return self._finish(raw, reply, lang_code, "capabilities", "capabilities", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "capabilities", "capabilities", {}, woke, True, False, speak, runner, t
+            )
 
         # 10) Fallback chat ------------------------------------------------
         clean_cmd = command if len(command) <= 80 else command[:77].rstrip() + "..."
         self.memory.last_topic = command[:80]
         reply = _render(lang_code, "chat", text=clean_cmd)
-        return self._finish(raw, reply, lang_code, "chat", "chat", {"text": clean_cmd}, woke, True, False, speak, runner, t)
+        return self._finish(
+            raw, reply, lang_code, "chat", "chat", {"text": clean_cmd}, woke, True, False, speak, runner, t
+        )
 
     # -- helpers ------------------------------------------------------------
     def _is_explicit_command(self, command: str) -> bool:
@@ -534,7 +570,18 @@ class HandsFreeSession:
         except language.LanguageError:
             reply = _render(lang_code, "unknown_lang", target=target_name)
             return self._finish(
-                raw, reply, lang_code, "error", "unknown_lang", {"target": target_name}, woke, True, False, speak, runner, t
+                raw,
+                reply,
+                lang_code,
+                "error",
+                "unknown_lang",
+                {"target": target_name},
+                woke,
+                True,
+                False,
+                speak,
+                runner,
+                t,
             )
         target = picked.code if picked.code in _T else _T_BASE.get(picked.code, "en")
         key = self.memory.last_reply_key
@@ -554,7 +601,9 @@ class HandsFreeSession:
             )
         if not self.memory.last_reply:
             reply = _render(target, "nothing_to_repeat")
-            return self._finish(raw, reply, target, "repeat_lang", "nothing_to_repeat", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, target, "repeat_lang", "nothing_to_repeat", {}, woke, True, False, speak, runner, t
+            )
         reply = _render(target, "repeat_in_lang")
         return self._finish(
             raw, reply, target, "repeat_lang", "repeat_in_lang", {}, woke, True, False, speak, runner, t
@@ -575,13 +624,39 @@ class HandsFreeSession:
         except language.LanguageError:
             reply = _render(lang_code, "unknown_lang", target=target_name)
             return self._finish(
-                raw, reply, lang_code, "error", "unknown_lang", {"target": target_name}, woke, True, False, speak, runner, t
+                raw,
+                reply,
+                lang_code,
+                "error",
+                "unknown_lang",
+                {"target": target_name},
+                woke,
+                True,
+                False,
+                speak,
+                runner,
+                t,
             )
-        new_code = picked.code if picked.code == language.AUTO else (picked.code if picked.code in _T else _T_BASE.get(picked.code, "en"))
+        new_code = (
+            picked.code
+            if picked.code == language.AUTO
+            else (picked.code if picked.code in _T else _T_BASE.get(picked.code, "en"))
+        )
         reply_lang = lang_code if picked.code == language.AUTO else new_code
         reply = _render(reply_lang, "switched", language=_lang_name(picked.code, reply_lang))
         return self._finish(
-            raw, reply, reply_lang, "language_switch", "switched", {"language_code": picked.code}, woke, True, True, speak, runner, t
+            raw,
+            reply,
+            reply_lang,
+            "language_switch",
+            "switched",
+            {"language_code": picked.code},
+            woke,
+            True,
+            True,
+            speak,
+            runner,
+            t,
         )
 
     def _start_email(
@@ -627,16 +702,22 @@ class HandsFreeSession:
             addr = command.strip(" .,;:")
             if not _EMAIL_RE.match(addr):
                 reply = _render(lang_code, "email_bad", addr=addr)
-                return self._finish(raw, reply, lang_code, "error", "email_bad", {"addr": addr}, woke, True, False, speak, runner, t)
+                return self._finish(
+                    raw, reply, lang_code, "error", "email_bad", {"addr": addr}, woke, True, False, speak, runner, t
+                )
             data["to"] = addr
             self.memory.pending = "email_subject"
             reply = _render(lang_code, "ask_email_subject")
-            return self._finish(raw, reply, lang_code, "draft_email", "ask_email_subject", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "draft_email", "ask_email_subject", {}, woke, True, False, speak, runner, t
+            )
         if kind == "email_subject":
             data["subject"] = command.strip(" .,;:")
             self.memory.pending = "email_body"
             reply = _render(lang_code, "ask_email_body")
-            return self._finish(raw, reply, lang_code, "draft_email", "ask_email_body", {}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "draft_email", "ask_email_body", {}, woke, True, False, speak, runner, t
+            )
         if kind == "email_body":
             self.memory.clear_pending()
             return self._draft_email(
@@ -669,7 +750,9 @@ class HandsFreeSession:
             res = comms.draft_email(to_addr, subject, body, data_dir=self.data_dir)
         except comms.CommsError as exc:
             reply = _render(lang_code, "email_bad", addr=to_addr) if not _EMAIL_RE.match(to_addr) else str(exc)
-            return self._finish(raw, reply, lang_code, "error", "email_bad", {"addr": to_addr}, woke, True, False, speak, runner, t)
+            return self._finish(
+                raw, reply, lang_code, "error", "email_bad", {"addr": to_addr}, woke, True, False, speak, runner, t
+            )
         self.memory.last_person = to_addr
         self.memory.last_topic = subject
         self.memory.clear_pending()
@@ -678,7 +761,18 @@ class HandsFreeSession:
         if summary and summary.rstrip(".") not in reply:
             reply = f"{reply} {summary}"
         return self._finish(
-            raw, reply, lang_code, "draft_email", "email_saved", {"to": to_addr, "subject": subject}, woke, True, True, speak, runner, t
+            raw,
+            reply,
+            lang_code,
+            "draft_email",
+            "email_saved",
+            {"to": to_addr, "subject": subject},
+            woke,
+            True,
+            True,
+            speak,
+            runner,
+            t,
         )
 
     def _do_research(
@@ -701,7 +795,18 @@ class HandsFreeSession:
         self.memory.clear_pending()
         reply = _render(lang_code, "research_started", topic=dossier.topic)
         return self._finish(
-            raw, reply, lang_code, "research", "research_started", {"topic": str(dossier.topic)}, woke, True, True, speak, runner, t
+            raw,
+            reply,
+            lang_code,
+            "research",
+            "research_started",
+            {"topic": str(dossier.topic)},
+            woke,
+            True,
+            True,
+            speak,
+            runner,
+            t,
         )
 
     def _run_home(
