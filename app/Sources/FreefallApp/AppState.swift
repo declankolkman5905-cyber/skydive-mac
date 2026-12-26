@@ -320,6 +320,11 @@ final class AppState: ObservableObject {
                 shortcutsChanged?()
             }
             if companion.memoryEnabled != oldValue.memoryEnabled { sendMemory() }
+            if companion.alfredEnabled != oldValue.alfredEnabled
+                || companion.alfredSide != oldValue.alfredSide
+                || companion.alfredSipMinutes != oldValue.alfredSipMinutes {
+                alfred.apply(settings: companion)
+            }
         }
     }
     /// Set by the app delegate: re-register the global shortcuts.
@@ -394,6 +399,7 @@ final class AppState: ObservableObject {
 
     let defaults: UserDefaults
     let overlay = OverlayController()
+    let alfred = AlfredController()
     let brain = BrainProcess()
     /// Keychain read for the brain we start; `--self-test` reads nothing.
     var brainKeys: ([String]) -> [String: String] = { KeychainStore.keys(for: $0) }
@@ -554,6 +560,10 @@ final class AppState: ObservableObject {
         overlay.model.setMode(ModeFile.load())
         overlay.drawing.setVisibleToModel(drawingsVisible)
         if !drawingOn { overlay.drawing.store.setPaused(true) }
+        alfred.model.canSip = { [weak self] in
+            guard let self else { return false }
+            return !self.listening && !self.live && self.overlay.model.confirm == nil
+        }
     }
 
     /// macOS's own shortcut table and enabled keyboards (read-only preferences).
@@ -1450,6 +1460,7 @@ final class AppState: ObservableObject {
         answer = t
         answerNote = nil
         answerIsProblem = false
+        alfred.speak(t)
     }
 
     /// What went wrong, in full, in the answer card ("What happened").
@@ -1467,6 +1478,7 @@ final class AppState: ObservableObject {
         overlay.model.set(state: state, text: n.short)
         overlay.model.say(n.full)
         showProblem(n.full)
+        alfred.speak(n.full)
     }
 
     /// The connection dropped: say so, and try again by itself on the

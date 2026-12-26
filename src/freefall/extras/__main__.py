@@ -409,7 +409,6 @@ def build_parser() -> argparse.ArgumentParser:
     wf.add_argument("--json", action="store_true")
     wfs = wf.add_subparsers(dest="workflow_cmd")
     wfs.add_parser("list", help="show saved workflows")
-    ws = rts_dummy = None
     ws = wfs.add_parser("show", help="show one workflow")
     ws.add_argument("name")
     wd = wfs.add_parser("delete", help="delete one workflow")

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from . import comms, diagnostics, language, research, smarthome, wakeword
+from . import comms, conversation, diagnostics, language, research, smarthome, wakeword
 
 DataDirFn = Callable[[argparse.Namespace], Path]
 PrintJsonFn = Callable[[dict], None]
@@ -98,7 +98,11 @@ def _cmd_wake(args: argparse.Namespace, data_dir: DataDirFn, print_json: PrintJs
             return 0
         if action == "check":
             hit = wakeword.match(" ".join(args.text), phrases=cfg.phrases)
-            payload = {"matched": hit is not None, "phrase": hit.phrase if hit else None, "command": hit.command if hit else None}
+            payload = {
+                "matched": hit is not None,
+                "phrase": hit.phrase if hit else None,
+                "command": hit.command if hit else None,
+            }
             if args.json:
                 print_json(payload)
             elif hit:
@@ -224,6 +228,27 @@ def _cmd_diag(args: argparse.Namespace, _data_dir: DataDirFn, print_json: PrintJ
     return 0
 
 
+def _cmd_converse(args: argparse.Namespace, data_dir: DataDirFn, print_json: PrintJsonFn) -> int:
+    folder = data_dir(args)
+    session = conversation.HandsFreeSession(folder, followup_seconds=args.followup)
+    try:
+        result = session.handle(
+            " ".join(args.text),
+            require_wake=not args.no_wake,
+            speak=bool(args.speak),
+            confirm_risky=bool(args.confirm),
+            now=args.now,
+        )
+    except language.LanguageError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print_json(result.as_dict())
+    else:
+        print(f"[{result.intent}] {result.reply}")
+    return 0
+
+
 def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: PrintJsonFn) -> None:
     lang = sub.add_parser("lang", help="pick or show the spoken language")
     lang.add_argument("choice", nargs="?", help="language code, name, or auto")
@@ -304,3 +329,14 @@ def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: P
     diag.add_argument("--data-dir")
     diag.add_argument("--json", action="store_true")
     diag.set_defaults(func=lambda a: _cmd_diag(a, data_dir, print_json))
+
+    conv = sub.add_parser("converse", help="run one hands-free conversation turn")
+    conv.add_argument("text", nargs="+")
+    conv.add_argument("--no-wake", action="store_true", help="do not require a wake phrase")
+    conv.add_argument("--followup", type=float, default=12.0, help="follow-up window in seconds")
+    conv.add_argument("--confirm", action="store_true", help="allow smart-home shortcuts to run")
+    conv.add_argument("--speak", action="store_true", help="speak the reply with macOS say")
+    conv.add_argument("--now", type=float, default=None, help=argparse.SUPPRESS)
+    conv.add_argument("--data-dir")
+    conv.add_argument("--json", action="store_true")
+    conv.set_defaults(func=lambda a: _cmd_converse(a, data_dir, print_json))

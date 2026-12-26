@@ -66,7 +66,6 @@ case "$SIGNING" in
 esac
 LOCAL_KC="$HOME/Library/Keychains/freefall-signing.keychain-db"
 SIGNED_WITH=""
-ZW=""
 if [ -n "$SIGN_ID" ]; then
   SIGNED_WITH="the identity in FREEFALL_SIGN_ID"
 elif [ "$SIGNING" = stable ]; then
