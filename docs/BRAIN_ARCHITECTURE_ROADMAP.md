@@ -2,7 +2,7 @@
 
 ## Product goal
 
-Make the Mac agent feel capable, quick and dependable without making the install huge. Keep the local runtime useful with no API key. Let the owner opt into hosted model providers for hard reasoning, while making cost, screen-data sharing and credentials explicit.
+Make the Mac agent capable, quick and dependable without a large install or paid API usage by default. Fresh installs use one local multimodal model on loopback; hosted providers are available only after the user explicitly selects one and sees the cost and data-sharing disclosure.
 
 This is a design roadmap, not a claim that every feature below exists today.
 
@@ -96,7 +96,10 @@ The "brain" should be a routing and orchestration layer around existing provider
 - Require explicit provider selection/consent before sending screen, audio or private app text to a hosted service.
 - Show which provider receives the data; do not fall back to another provider silently.
 - Add opt-in budget limits, request timeouts and clear cost warnings. An API key enables access; it does not make inference free.
-- Local Ollama support is optional and may require a separate model download. Do not bundle multi-GB weights in the Mac app or download them without the user's clear choice.
+- The default local model is Ollama `qwen3.5:2b` (about 2.7–3.1 GB, text and image input). Keep the working context modest on an 8 GB unified-memory Mac. It is the only model ALFRED should recommend by default.
+- Do not bundle model weights or download them automatically. The user must install Ollama and explicitly run the one-time model pull.
+- Do not install a separate embedding model for memory under the one-model budget; memory hints remain off until a no-extra-model retrieval path is approved.
+- A hosted provider can incur charges. Never select one because an API key or CLI login happens to exist; the user must choose it explicitly.
 - Keep the no-key Demo / deterministic local path useful and fully offline.
 
 ## Lightweight install rules

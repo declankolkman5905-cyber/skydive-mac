@@ -32,7 +32,8 @@ The excerpts never go into run logs. The existing safety gate and executor are u
 
 ## Privacy and cost
 
-- Excerpts go only to the planner model you configured. If your planner is a hosted provider with an API key, the excerpts are sent to that provider, like your task and screenshots. With a local planner (Ollama or Demo), they stay on this Mac.
+- Excerpts go only to the planner model you configured. If your planner is a hosted provider, the excerpts are sent to that provider, like your task and screenshots. With the local Ollama planner, they stay on this Mac.
+- This embedding-based memory index requires a separate local embedding model (`nomic-embed-text`). It is optional and is **not** part of ALFRED's one-model default. Do not install it under the 15 GB model budget unless the user explicitly approves the extra model.
 - Nothing is uploaded just by enabling the setting. No index is built automatically, no model is downloaded, and no packages or model weights are added.
 - If there is no index, nothing matches, or local Ollama is not running, the task runs with no memory hints.
 - `freefall-extras memory clear` deletes the local index, and `memory_hints = false` turns the feature off again.
