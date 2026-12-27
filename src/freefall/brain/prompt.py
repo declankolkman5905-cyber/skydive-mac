@@ -368,7 +368,7 @@ def build_context(
     if transcript_items:
         lines.append("User said (latest last): " + " | ".join(transcript_items))
     if tasks_summary and tasks_summary != "none":
-        lines.append("Tasks:\\n" + _clip_context(tasks_summary, 1200))
+        lines.append("Tasks:\n" + _clip_context(tasks_summary, 1200))
     note_items = _context_items(notes, count=4, item_chars=200, total_chars=600, clean=True)
     if note_items:
         lines.append("Notes: " + " | ".join(note_items))
