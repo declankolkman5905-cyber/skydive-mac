@@ -284,36 +284,44 @@ def collect_obsidian(vault: str | Path | None) -> list[Document]:
 
     excluded = {".obsidian", ".trash", ".git", "node_modules"}
     docs: list[Document] = []
-    try:
-        paths = sorted(base.rglob("*.md"), key=lambda p: str(p).casefold())
-    except OSError:
-        return []
-    for path in paths:
-        if len(docs) >= MAX_FILES:
-            break
-        try:
-            relative = path.relative_to(base)
-            if (
-                path.is_symlink()
-                or not path.is_file()
-                or any(part.startswith(".") or part.casefold() in excluded for part in relative.parts)
-                or path.stat().st_size > MAX_FILE_BYTES
-            ):
+    # os.walk does not follow symlinked directories by default; prune hidden
+    # and app-owned folders before descending into them.
+    for current, directories, filenames in os.walk(base, followlinks=False):
+        current_path = Path(current)
+        directories[:] = [
+            name
+            for name in sorted(directories, key=str.casefold)
+            if not name.startswith(".")
+            and name.casefold() not in excluded
+            and not (current_path / name).is_symlink()
+        ]
+        for name in sorted(filenames, key=str.casefold):
+            if len(docs) >= MAX_FILES:
+                return docs
+            path = current_path / name
+            try:
+                if (
+                    path.is_symlink()
+                    or path.suffix.casefold() != ".md"
+                    or path.stat().st_size > MAX_FILE_BYTES
+                ):
+                    continue
+                relative = path.relative_to(base)
+                content = path.read_text(encoding="utf-8", errors="ignore")
+            except (OSError, ValueError):
                 continue
-            content = path.read_text(encoding="utf-8", errors="ignore")
-        except (OSError, ValueError):
-            continue
-        if not content.strip():
-            continue
-        title = path.stem
-        for line in content.splitlines():
-            heading = line.strip()
-            if heading.startswith("#") and heading.lstrip("#").strip():
-                title = heading.lstrip("#").strip()[:200]
-                break
-        # Relative paths are useful when ALFRED cites or recalls a note, but
-        # absolute home-directory paths are deliberately not stored in memory.
-        docs.append(Document("obsidian", title, f"Vault note: {relative.as_posix()}\n\n{content}"))
+            if not content.strip():
+                continue
+            title = path.stem
+            for line in content.splitlines():
+                heading = line.strip()
+                if heading.startswith("#") and heading.lstrip("#").strip():
+                    title = heading.lstrip("#").strip()[:200]
+                    break
+            # Relative paths are useful when ALFRED cites or recalls a note, but
+            # absolute home-directory paths are deliberately not stored in memory.
+            docs.append(Document("obsidian", title, f"Vault note: {relative.as_posix()}\n\n{content}"))
+
     return docs
 
 
