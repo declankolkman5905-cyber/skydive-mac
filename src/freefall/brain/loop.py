@@ -46,6 +46,7 @@ from ..commands import (
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..elements import MAX_PROMPT_ELEMENTS
 from ..open_links import SCHEME
 from ..providers.base import (
     BLIP_WAIT_S,
@@ -2430,8 +2431,8 @@ class Brain:
             hints=self.hints,
             dry_run=self.cfg.dry_run,
             space=self.space,
-            elements=table.lines(self.space) if table else None,
-            elements_truncated=bool(table and table.truncated),
+            elements=table.lines(self.space, limit=MAX_PROMPT_ELEMENTS) if table else None,
+            elements_truncated=bool(table and (table.truncated or len(table) > MAX_PROMPT_ELEMENTS)),
             guide=self.cfg.guide,
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
         )
