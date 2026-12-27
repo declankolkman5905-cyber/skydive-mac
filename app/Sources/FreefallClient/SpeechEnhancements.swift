@@ -132,7 +132,7 @@ enum SpokenText {
         let sentenceEnds = [". ", "? ", "! "]
             .compactMap { prefix.range(of: $0, options: .backwards)?.upperBound }
         let end = sentenceEnds.max() ?? prefix.lastIndex(of: " ") ?? prefix.endIndex
-        let useful = prefix[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+        let useful = String(prefix[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
         return useful + lengthNotice
     }
 

@@ -212,6 +212,16 @@ public final class OpenAISpeech: SpeechEngine {
         fallback?.stop()
     }
 
+    /// Queue local fallback only while this cloud line is still current.
+    /// Holding the generation lock closes the race where Stop lands between
+    /// an async response and the fallback's speak() call.
+    private func fallbackIfCurrent(_ text: String, _ gen: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard gen == generation, !Task.isCancelled else { return }
+        fallback?.speak(text)
+    }
+
     /// Hands a chunk to the sink unless its line was stopped.
     private func play(_ pcm: Data, _ gen: Int) -> Bool {
         output.lock()
@@ -240,7 +250,12 @@ public final class OpenAISpeech: SpeechEngine {
     /// One line at a time; each line's audio is scheduled while it streams,
     /// so the player starts on the first chunk and lines stay in order.
     func drain(_ gen: Int) async {
+        var useLocalFallback = false
         while let text = next(gen) {
+            if useLocalFallback {
+                fallbackIfCurrent(text, gen)
+                continue
+            }
             var pending = Data()
             var played = false
             do {
@@ -264,7 +279,8 @@ public final class OpenAISpeech: SpeechEngine {
                 if !played {
                     if fallback != nil {
                         onError?("cloud voice returned no audio; using the on-device voice")
-                        fallback?.speak(text)
+                        fallbackIfCurrent(text, gen)
+                        useLocalFallback = true
                     } else {
                         onError?("cloud voice returned no audio")
                     }
@@ -272,7 +288,10 @@ public final class OpenAISpeech: SpeechEngine {
             } catch {
                 guard current(gen) else { return }
                 onError?("cloud voice failed: \(Self.describe(error)); using the on-device voice")
-                if !played { fallback?.speak(text) }
+                if !played, fallback != nil {
+                    fallbackIfCurrent(text, gen)
+                    useLocalFallback = true
+                }
             }
         }
     }

@@ -386,8 +386,9 @@ final class FakeSink: PCMSink {
         })
         tts.onError = { errors.value.append($0) }
         tts.speak("hello")
-        await waitUntil { !fallback.spoken.isEmpty }
-        #expect(fallback.spoken == ["hello"])
+        tts.speak("second line")
+        await waitUntil { fallback.spoken.count == 2 }
+        #expect(fallback.spoken == ["hello", "second line"])
         #expect(errors.value.first?.contains("no audio") == true)
     }
 
