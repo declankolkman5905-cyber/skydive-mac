@@ -397,7 +397,10 @@ def build_parser() -> argparse.ArgumentParser:
     mi = ms.add_parser("index", help="index local Documents, Notes, Mail, Safari and an optional Obsidian vault")
     mi.add_argument("--include", default="documents,notes,mail,safari")
     mi.add_argument("--docs-root", help="folder for Documents (default ~/Documents)")
-    mi.add_argument("--obsidian-vault", help="explicit path to an Obsidian vault; indexed only when --include contains obsidian")
+    mi.add_argument(
+        "--obsidian-vault",
+        help="explicit path to an Obsidian vault; indexed only when --include contains obsidian",
+    )
     mi.add_argument("--model", default=ollama.DEFAULT_EMBED_MODEL)
     mi.add_argument("--base-url", help="local Ollama URL (localhost only)")
     ms.add_parser("status", help="show what the index holds")
