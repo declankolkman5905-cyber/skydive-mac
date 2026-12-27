@@ -1,115 +1,47 @@
-# JARVIS Builder Hologram
+# JARVIS hologram
 
-The builder hologram is a full-screen, Iron Man-style blueprint view. It opens
-on the Mac screen when you ask the assistant to build or design something.
+The JARVIS hologram is a full-screen, free Iron Man-style builder view. It runs fully offline on this Mac. It uses no network, no api keys and no cost. It has no telemetry and no mcp servers. All shapes come from local Swift geometry.
 
-## Trigger
+## On demand
 
-The hologram opens when a request has a build/design verb and an object.
-Examples:
+The hologram comes up whenever you ask for it, on demand:
 
-- "Build me a shoe desk"
-- "Design an iron man suit"
-- "Design a workshop room with a desk, shelf and window"
-- "Blueprint for a drone"
-- "Draw a hologram of a phone stand"
+- Say or type "hologram" or "blueprint" to open it, for example "hologram of a new company".
+- Say "show me ..." or "visualize ..." with any subject: "show me the weather", "visualize a new folder on my desktop".
+- Build or design asks work as before: "design a desk", "build me an iron man suit".
+- Ask "what are you doing?" or "show activity" to see the current activity.
 
-Typed text, push-to-talk (on-device speech) and Live user transcripts all
-trigger it. Replayed history does not trigger it.
+It opens a blueprint for the subject. A folder, a file, a window, an app, a browser or any other subject gets a title and a 3D shape.
 
-## Offline blueprint from your description
+## Activity hologram
 
-The blueprint is generated on this Mac by `HoloEngine`:
+The hologram also shows what the app and the brain are doing. It reads local session events:
 
-- `HoloIntent` finds the verb, object, size words and dimensions.
-- `HoloEngine` picks an archetype (desk, shelf, chair, cabinet, bed, room,
-suit, robot, drone, lamp, stand, case/box, or a generic concept object).
-- Builders in `HoloEngineFurniture.swift`, `HoloEngineRooms.swift` and
-`HoloEngineFigures.swift` generate 3D wireframe parts, features and callouts.
-- The result is deterministic for the same text. No model, no network, no API
-keys and no cost.
+- Command lines from the brain ("press cmd+shift+n", "type ...", "open ...").
+- Label details, spoken lines and live transcript lines.
+- Task titles from the task list.
 
-Dimensions use centimeters internally. These forms are parsed:
+A new folder request or a new folder shortcut shows a folder blueprint. A file or a screenshot shows a file blueprint. An open or launch line shows an app window blueprint. Any other meaningful activity shows a blueprint titled by its main word. Empty or chat-only lines are ignored. A repeated activity does not restart the hologram.
 
-- `140 x 70 x 75 cm`, `80 × 30 × 180 cm`, `2 ft wide, 30 cm deep, 1 m tall`
-- Size words: small/compact/mini/tiny, large/big/huge, wide/narrow/slim,
-deep/shallow/thin, tall/low/short.
+The animation builds the shape part by part with a HUD, callouts and features. The HUD shows the title, kind, summary, dimensions and features along with the core principles: Skydiving and Freefall. The message stays simple: Build it. Test it. Freefall.
 
-Feature words in the description add parts: shoe/shoes/sneaker, drawers, LED
-strip, standing/adjustable, glass, wheels/casters, pegboard, armrest/office,
-window, door, light, shelves, dividers, speaker, handle, vents, phone, etc.
+## Behavior and safety
 
-## Phases
-
-`HoloTimeline` drives one 23.5 second sequence:
-
-| Phase | Duration | What shows |
-| --- | --- | --- |
-| Link | 0.7 s | Grid and HUD fade in |
-| Scan | 3.1 s | Scan bar sweeps the ghost wireframe; spec text types out |
-| Assemble | 1.5 s | Parts draw in order |
-| Ready | 17.0 s | Slow orbit, callouts and feature chips |
-| Release | 1.2 s | Fade out |
-
-With Reduce Motion on, the view holds a static ready frame with no sweep,
-no orbit and no callouts moving. The panel closes after about 8.6 seconds.
-
-## View and panel
-
-- `HoloBlueprintView.swift`: SwiftUI `TimelineView` + `Canvas` wireframe,
-  landing rings, scan bar and callouts.
-- `HoloHud.swift`: title, dimensions, phase chip, progress rail, typed spec,
-  feature chips and dismiss hints.
-- `HoloController.swift`: a borderless, non-activating, click-through
-  `NSPanel` at screen-saver level minus one, on the screen with the pointer.
-  It never becomes key or main, never captures the mouse, does not activate
-  the app and is hidden from screen capture (`sharingType = .none`).
-
-## Dismiss
-
-- Press Esc twice within 1.5 seconds (global and local key monitors).
-- Use the existing Stop control, or let the app's Esc-twice stop path run:
-  `ClientSession.halt(nack: .escape)` calls `HoloController.shared.dismiss()`.
-- Wait for the automatic close at the end of the timeline.
-
-A new design request replaces the current hologram.
-
-## Safety and existing behaviour
-
-- The hologram adds no network calls, no telemetry, no API keys and no new
-dependencies.
-- The confirmation flow, safety gate, companion orb/overlay, Esc-twice stop
-  semantics and the existing launch badge hologram are unchanged.
-- The global Esc monitor may need Input Monitoring or Accessibility
-  permission to see Esc in other apps. The Stop control and the local Esc
-  monitor always work while the app is active.
-- Panel mouse events are ignored, so the desktop stays usable while the
-  hologram is on screen.
-
-## MCP servers
-
-No MCP servers are required for this feature. The blueprint generator is
-local. MCP servers can be added later if you want external tools or data.
+- The panel is click-through and never becomes key. It is hidden from screen capture.
+- It closes by itself after the build timeline.
+- Esc twice closes it. The first Esc does not close it. Stop also closes it.
+- Reduce Motion shows the finished blueprint for a short time with no animation.
+- The hologram only observes local session events. It never sends a command and never changes the safety gate, confirmations or confirmation flows.
+- The existing launch badge hologram and the companion orb overlay are unchanged.
 
 ## Files
 
-- `app/Sources/FreefallClient/UI/HoloBlueprint.swift`
-- `app/Sources/FreefallClient/UI/HoloEngine.swift`
-- `app/Sources/FreefallClient/UI/HoloEngineFurniture.swift`
-- `app/Sources/FreefallClient/UI/HoloEngineRooms.swift`
-- `app/Sources/FreefallClient/UI/HoloEngineFigures.swift`
-- `app/Sources/FreefallClient/UI/HoloTimeline.swift`
-- `app/Sources/FreefallClient/UI/HoloBlueprintView.swift`
-- `app/Sources/FreefallClient/UI/HoloHud.swift`
-- `app/Sources/FreefallClient/UI/HoloController.swift`
-- `app/Sources/FreefallClient/ClientSession.swift` (hooks)
-- `app/Tests/FreefallClientTests/HoloBlueprintTests.swift`
-- `tests/test_jarvis_hologram.py`
-
-## Tests
-
-- Swift tests: `HoloBlueprintTests.swift` covers intent, dimensions, seeds,
-  archetypes, features, bounds, determinism, shape edge counts, timeline
-  phases, Reduce Motion, typing and projection.
-- Static Python test: `tests/test_jarvis_hologram.py` checks files, offline
-  rules, hooks, panel settings and docs.
+- `app/Sources/FreefallClient/UI/HoloBlueprint.swift`: blueprint model and intent.
+- `app/Sources/FreefallClient/UI/HoloEngine.swift`: shape engine and archetypes.
+- `app/Sources/FreefallClient/UI/HoloEngineActions.swift`: folder, file and window builders and activity mapper.
+- `app/Sources/FreefallClient/UI/HoloEngineFurniture.swift`, `HoloEngineRooms.swift`, `HoloEngineFigures.swift`: part builders.
+- `app/Sources/FreefallClient/UI/HoloBlueprintView.swift`, `HoloHud.swift`, `HoloTimeline.swift`: animation and HUD.
+- `app/Sources/FreefallClient/UI/HoloController.swift`: full-screen panel controller and activity state.
+- `app/Sources/FreefallClient/ClientSession.swift`: local session hooks.
+- `app/Tests/FreefallClientTests/HoloBlueprintTests.swift`, `HoloActivityTests.swift`: Swift tests.
+- `tests/test_jarvis_hologram.py`, `tests/test_jarvis_hologram_activity.py`: static checks.
