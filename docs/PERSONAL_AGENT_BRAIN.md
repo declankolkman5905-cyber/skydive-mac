@@ -63,6 +63,11 @@ When enabled, the brain refuses hosted planner, decider and Live backends, inclu
 
 This is a model-data privacy fence, not a system-wide network firewall: a user-invoked web search, remote MCP integration, app sign-in, software update or other external tool may still make its own network request. Review those tools separately and do not send private content through them when you need it to stay on the Mac.
 
+## Frontier reasoning without a local model download
+
+A small local model cannot reproduce Opus-class reasoning just by adding orchestration. For work that genuinely needs that level of model capability, use Anthropic's hosted Claude Opus 5.6 through the existing Anthropic provider (`anthropic:claude-opus-5-6`); Sonnet 5.6 is the lower-cost everyday option (`anthropic:claude-sonnet-5-6`). The app's Settings > Models provider picker and editable model field already support this route, and the Anthropic adapter accepts screenshots.
+
+This is an explicit cloud mode, not a free upgrade to the local model: requests incur Anthropic API usage, and screen images plus task context leave the Mac. Strict local-only mode must continue refusing it. Keep the local default at one Qwen3-VL 2B download, and keep all local model weights/caches under the 15 GB ceiling. This split gives ALFRED access to Claude 5.6 model reasoning when chosen without bloating the Mac's downloads or pretending the 2B model is equivalent.
 ## Target brain design
 
 ### 1. Local capability router
