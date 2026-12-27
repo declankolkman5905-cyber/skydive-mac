@@ -172,7 +172,7 @@ class HologramStaticTests(unittest.TestCase):
             self.assertIn(token, hud, f"hud missing {token}")
 
     def test_docs_cover_offline_and_mcp(self):
-        docs = read(DOCS).lower()
+        docs = " ".join(read(DOCS).lower().split())
         for phrase in ["offline", "no network", "no api keys", "no cost", "mcp servers", "esc twice", "reduce motion"]:
             self.assertIn(phrase, docs, f"docs missing {phrase}")
 
