@@ -40,6 +40,8 @@ The "brain" should be a routing and orchestration layer around existing provider
 - Run `make ci-lint` and `pytest tests/test_local_decider.py` on a clean checkout.
 - Confirm tests for: exact one-word label, multiword label, filler words, Unicode compatibility forms, inflection, obvious typo, no overlap, and tied candidates.
 - Confirm no-match/tie returns no choice; callers must not silently select the first accessibility candidate.
+- The offline target matcher supports only conservative, one-hop UI equivalents (Settings/Preferences, Search/Find, Back/Previous, Next/Continue, Close/Dismiss, Refresh/Reload); exact wording remains stronger than an alias.
+- The planner prompt guides multi-step work through short observe–act–verify checkpoints without expanding the safety gate or assuming a command succeeded.
 - Inspect CI failures individually. The dependency-review check can require repository dependency-graph permission; a 403 from that endpoint is not evidence of a dependency vulnerability.
 - Do not merge while relevant tests or the Mac build are failing.
 

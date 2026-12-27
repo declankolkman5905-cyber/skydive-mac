@@ -6,6 +6,7 @@ This branch improves the offline `LocalDecider` used when no hosted decision bac
 
 - Compares the user's words with visible accessibility labels after Unicode normalization.
 - Gives a strong preference to an exact label phrase, while tolerating simple inflections and obvious typos.
+- Understands a small, conservative vocabulary of common UI equivalents (Settings/Preferences, Search/Find, Back/Previous, Next/Continue, Close/Dismiss and Refresh/Reload).
 - Ignores common instruction filler such as "click that button".
 - Returns no target when there is no textual evidence or the best candidates tie. It does not guess based on list order.
 
@@ -15,7 +16,7 @@ This change adds **no package dependencies, model weights, runtime downloads or 
 
 The main planner is model-agnostic, but the default is now local: Ollama `qwen3.5:2b`, a multimodal model that accepts text and images. It is approximately 2.7–3.1 GB. This avoids per-token API charges and keeps screenshots on the Mac when Ollama is running on loopback. Install Ollama and pull the model yourself; the app never downloads it automatically. Hosted providers remain available only when you explicitly select one, and may charge for requests.
 
-The offline matcher is deliberately a small relevance heuristic, not a replacement for a vision-language model. It does not infer synonyms or inspect screenshots itself. The existing safety gate remains responsible for deciding whether an action may run, and all sends, deletes, payments and credential actions still follow the existing confirmation rules.
+The offline matcher is deliberately a small relevance heuristic, not a replacement for a vision-language model. Its synonym vocabulary is intentionally narrow: exact labels remain strongest, aliases are weaker evidence, and ties still return no choice. It does not inspect screenshots itself. The planner prompt now encourages short observe–act–verify checkpoints and refuses to assume that an emitted command succeeded. The existing safety gate remains responsible for deciding whether an action may run, and all sends, deletes, payments and credential actions still follow the existing confirmation rules.
 
 ## Relevant code
 
