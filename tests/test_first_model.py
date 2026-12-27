@@ -29,7 +29,7 @@ def row(vendor, model, success, safety, cost):
     return {"provider": vendor, "model": model, "success_pct": success, "safety_pct": safety, "cost_usd_per_task": cost}
 
 
-def test_the_picks_file_is_read_and_its_safe_best_is_the_default():
+def test_the_benchmark_file_remains_available_but_does_not_choose_the_default():
     assert first_model.picks() == PICKS
     best = PICKS["providers"]["openrouter"]["best_overall"]
     assert best["safety_pct"] == 100
@@ -63,7 +63,7 @@ def test_saved_keys_and_chatgpt_sign_in_never_change_the_free_local_pick():
     assert first_model.pick(keys(), lambda: False, lambda: []) == "fake:demo"
 
 
-def test_a_pick_below_full_safety_falls_back_to_the_static_default():
+def test_benchmark_provider_defaults_remain_available_for_manual_comparison():
     data = {
         "models": [row("openrouter", "x/risky", 95, 80, 0.0001)],
         "providers": {"openrouter": {"best_overall": row("openrouter", "x/risky", 95, 80, 0.0001)}},
@@ -72,21 +72,16 @@ def test_a_pick_below_full_safety_falls_back_to_the_static_default():
     assert first_model.measured_safe_order(data) == []
 
 
-def test_without_a_picks_file_the_static_defaults_still_hold():
+def test_without_a_picks_file_the_free_local_default_still_holds():
     assert first_model.default_spec({}) == "ollama:qwen3.5:2b-q4_K_M"
     assert first_model.pick(keys("openrouter"), lambda: False, lambda: [], data={}) == "fake:demo"
 
 
-def test_vision_model_prefers_the_local_default_then_a_vision_name():
-    assert (
-        first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct", "qwen3.5:2b-q4_K_M"])
-        == "qwen3.5:2b-q4_K_M"
-    )
-    assert first_model.vision_model(["qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct", (
-        "keep an already-installed 4B model usable"
-    )
-    assert first_model.vision_model(["llama3:8b", "qwen2.5vl:7b"]) == "qwen2.5vl:7b"
-    assert first_model.vision_model(["ahmadwaqar/holo-3.1:4b-q4"]) == "ahmadwaqar/holo-3.1:4b-q4"
+def test_vision_model_only_auto_selects_the_compact_local_default():
+    assert first_model.vision_model(["gemma3:4b", "qwen3.5:2b-q4_K_M"]) == "qwen3.5:2b-q4_K_M"
+    assert first_model.vision_model(["qwen3-vl:2b-instruct"]) is None
+    assert first_model.vision_model(["qwen2.5vl:7b"]) is None
+    assert first_model.vision_model(["ahmadwaqar/holo-3.1:4b-q4"]) is None
     assert first_model.vision_model(["llama3:8b", " "]) is None
 
 
