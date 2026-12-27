@@ -422,7 +422,8 @@ struct SettingsView: View {
                 }
                 .disabled(!state.voiceOn)
                 .onChange(of: state.voiceEngine) { _, _ in state.voiceName = "" }
-                if state.voiceEngine == .system && SystemSpeech.shouldSuggestBritishVoiceDownload {
+                if state.voiceEngine == .system && BritishButlerVoice.shouldUseBritishButler(for: state.voiceLanguage)
+                    && SystemSpeech.shouldSuggestBritishVoiceDownload {
                     Text("For a richer British voice, download Daniel or Arthur (Enhanced or Premium) in System Settings → Accessibility → Spoken Content → System Voice → Manage Voices.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
