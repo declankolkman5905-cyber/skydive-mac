@@ -266,9 +266,7 @@ def test_language_follows_the_user(monkeypatch):
 def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_for_english():
     from freefall.audio.stt import GroqTranscription
 
-    english = GroqTranscription(
-        "whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="en-GB"
-    )
+    english = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="en-GB")
     form = english.form()
     assert form["model"] == "whisper-large-v3"
     assert form["response_format"] == "json"
@@ -276,15 +274,11 @@ def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_
     assert "British English" in form["prompt"]
     assert "verbatim" in form["prompt"]
 
-    french = GroqTranscription(
-        "whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR"
-    )
+    french = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR")
     assert french.form()["language"] == "fr"
     assert "prompt" not in french.form()
 
-    automatic = GroqTranscription(
-        "whisper-large-v3-turbo", "test-key", "https://api.groq.com/openai/v1"
-    )
+    automatic = GroqTranscription("whisper-large-v3-turbo", "test-key", "https://api.groq.com/openai/v1")
     assert "language" not in automatic.form()
     assert "prompt" not in automatic.form()
 
