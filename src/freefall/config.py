@@ -188,8 +188,8 @@ DRIVE_MAX_TURNS = 10
 
 @dataclass
 class Config:
-    provider: str = "openrouter:anthropic/claude-haiku-5.5"  # model_picks.json best overall
-    decider: str = "openai:gpt-6-luna"
+    provider: str = "ollama:qwen3.5:2b"  # local multimodal default; no API key or hosted inference
+    decider: str = "local"
     dry_run: bool = True
 
     # capture

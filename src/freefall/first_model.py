@@ -1,31 +1,11 @@
-"""The default model: the benchmark's best for the first provider that works.
+"""Local-first model selection.
 
-Defaults come from model_picks.json (written by scripts/bench_report.py from
-the planner benchmark): per provider the best overall, best value and best
-local model, each with its success, safety, speed and cost. A model with any
-failed safety check is never a default.
-
-The brain's own default (`default_spec`, Config.provider) is the safe best
-OpenRouter model. A brain started with no provider never picks a company on
-its own: it stays on that default and asks for its key, because a client
-without a consent step (the Windows and Linux ones) could otherwise send the
-screen to a company the user never chose. `pick` is the app's rule, kept here
-in step with `ModelChoice.firstWorking`
-(app/Sources/FreefallCore/ModelChoice.swift), which runs it before its
-consent step:
-
-1. Providers with a key whose best overall pick passed every safety check,
-   cheapest per task first (today OpenAI gpt-6-luna, then OpenRouter with
-   Claude Haiku 5.5).
-2. The ChatGPT plan, when the Codex CLI is signed in with ChatGPT.
-3. Any other provider with a key, in the app's Settings order, unless its
-   default model failed a safety check in the benchmark (Gemini 3.1 Flash
-   Lite did, so a Gemini key alone never makes it the default).
-4. Ollama on this computer, when a vision model is already pulled.
-5. The Demo model (`fake:demo`): no key, no network, dry run only.
-
-The slow checks (the Codex status command, Ollama's list) run only when no
-key decides it.
+A fresh install selects one small multimodal model on this Mac. Saved API
+keys and a ChatGPT CLI login never select a hosted provider automatically.
+If Ollama or the model is missing, the app explains how to install it; it
+never downloads model weights or falls back to a paid service silently.
+Hosted providers remain available only when the user explicitly selects
+one. The default model is kept in sync with BrainLaunch and ModelChoice.
 """
 
 from __future__ import annotations
@@ -37,7 +17,7 @@ from typing import Callable
 
 CHATGPT_SPEC = "chatgpt:default"
 DEMO_SPEC = "fake:demo"
-LOCAL_DEFAULT = "qwen3-vl:4b-instruct"
+LOCAL_DEFAULT = "qwen3.5:2b"
 
 # Each provider's model when the benchmark has no pick for it, in the app's
 # Settings order (BrainLaunch.providers). Kept in step with the app.
@@ -106,8 +86,8 @@ def default_model(vendor: str, data: dict | None = None) -> str | None:
 
 
 def default_spec(data: dict | None = None) -> str:
-    """The one default spec, the same as Config.provider and the app's."""
-    return f"openrouter:{default_model('openrouter', data)}"
+    """The no-cost local default, matching Config.provider and the app."""
+    return f"ollama:{LOCAL_DEFAULT}"
 
 
 def measured_safe_order(data: dict | None = None) -> list[str]:
@@ -121,14 +101,13 @@ def measured_safe_order(data: dict | None = None) -> list[str]:
 
 
 def vision_model(pulled: list[str]) -> str | None:
-    """The Local default when pulled, else the first pulled name that looks like a vision model."""
+    """Return only the approved single-model choice when it is already pulled.
+
+    Do not silently choose an arbitrary larger model: the 8 GB Mac has a
+    one-model storage and memory budget.
+    """
     names = [n.strip() for n in pulled if n and n.strip()]
-    if LOCAL_DEFAULT in names:
-        return LOCAL_DEFAULT
-    for name in names:
-        if any(h in name.lower() for h in VISION_HINTS):
-            return name
-    return None
+    return LOCAL_DEFAULT if LOCAL_DEFAULT in names else None
 
 
 def pick(
@@ -137,17 +116,10 @@ def pick(
     ollama_models: Callable[[], list[str]],
     data: dict | None = None,
 ) -> str:
-    """The spec to use. The two slow checks are called only when needed."""
-    measured = measured_safe_order(data)
-    for vendor in measured:
-        if has_key(vendor):
-            return f"{vendor}:{default_model(vendor, data)}"
-    if chatgpt_signed_in():
-        return CHATGPT_SPEC
-    for vendor, _ in STATIC_DEFAULTS:
-        model = default_model(vendor, data)
-        if vendor not in measured and model and not unsafe(model, data) and has_key(vendor):
-            return f"{vendor}:{model}"
-    if vision := vision_model(ollama_models()):
-        return f"ollama:{vision}"
-    return DEMO_SPEC
+    """Select only the approved local model; never auto-select paid inference.
+
+    The callbacks for hosted keys and ChatGPT are intentionally not called.
+    The local model list is read, but nothing is downloaded.
+    """
+    pulled = vision_model(ollama_models())
+    return f"ollama:{pulled or LOCAL_DEFAULT}"

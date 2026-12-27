@@ -619,20 +619,27 @@ def _model_fixes(
     app: tuple[str | None, bool | None],
 ) -> None:
     vendor, _ = split_spec(cfg.provider)
-    usable = bool(key_vendors) or bool(local_up)
-    if not usable and sys.platform == "win32":
+    # A selected local provider is usable only when that server has a model;
+    # unrelated API keys must never make it look ready or trigger a paid route.
+    local_selected = vendor in LOCAL_SERVERS
+    usable = vendor in local_up if local_selected else (bool(key_vendors) or bool(local_up))
+    if not usable and local_selected:
         fixes.append(
-            "No model is reachable. Set $env:OPENROUTER_API_KEY in PowerShell or start Ollama. "
+            "Ollama is not ready. Start it with 'ollama serve', then install the one recommended local model "
+            "with 'ollama pull qwen3.5:2b'. No API key or paid model is needed; Freefall will not fall back "
+            "to a hosted provider. For a no-model dry run use freefall run --provider fake:demo --text hi."
+        )
+    elif not usable and sys.platform == "win32":
+        fixes.append(
+            "No model is reachable. Set up a local Ollama model, or explicitly choose a hosted provider. "
             "For an offline demo run freefall run --provider fake:demo --text hi"
         )
     elif not usable:
         fixes.append(
-            "No model is reachable: no API key in the environment and no local server running. Pick one: "
-            "export OPENROUTER_API_KEY=... (one key, many models), start Ollama (ollama serve), or "
-            "use your ChatGPT plan: install the Codex CLI, run codex login, then --provider chatgpt:. "
-            "Using the app instead? Paste the key in Freefall.app > Settings > Models; the app hands it "
-            "only to the brain it starts, not to this terminal. To try it with no model at all: "
-            "freefall run --provider fake:demo --text hi"
+            "No model is reachable. Start Ollama with 'ollama serve' and pull the recommended local model "
+            "with 'ollama pull qwen3.5:2b'. No API key or paid model is needed. Hosted providers can be "
+            "selected manually in Settings > Models if you deliberately want to use one. For a no-model "
+            "dry run use freefall run --provider fake:demo --text hi."
         )
     elif not _vendor_has_key(cfg, cfg.provider):
         # The key's vendor, not the spec's: claude:... and openai-responses:...
