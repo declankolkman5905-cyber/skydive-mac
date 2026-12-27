@@ -6,8 +6,9 @@ private enum HoloGremlinPalette {
     static let deep = Color(red: 0.016, green: 0.035, blue: 0.066)
     static let cyan = Color(red: 0.36, green: 0.88, blue: 1.0)
     static let ice = Color(red: 0.82, green: 0.97, blue: 1.0)
-    static let spark = Color(red: 1.0, green: 0.98, blue: 0.90)
+    static let spark = Color(red: 1.0, green: 0.98, blue: 0.92)
     static let amber = Color(red: 1.0, green: 0.74, blue: 0.32)
+    static let neon = Color(red: 1.0, green: 0.36, blue: 0.62)
 }
 
 // Animated Gremlin drive scene: Gizmo races a toy kart through a department
@@ -36,6 +37,7 @@ struct HoloGremlinDriveCanvas: View {
         let bob = reduceMotion ? 0 : CGFloat(sin(Double(t) * 9.5)) * h * 0.007
         let weave = reduceMotion ? 0 : CGFloat(sin(Double(t) * 2.6)) * w * 0.018
         let scroll = reduceMotion ? 0 : t * w * 0.34
+        let pulse: CGFloat = reduceMotion ? 1 : CGFloat(0.72 + 0.28 * sin(Double(t) * 6.0))
         let slide: CGFloat
         if !reduceMotion && frame.stage == .assemble {
             slide = CGFloat(1 - HoloTimeline.easeOut(frame.stageProgress)) * w * 0.6
@@ -61,34 +63,65 @@ struct HoloGremlinDriveCanvas: View {
         }
         context.stroke(bars, with: .color(HoloGremlinPalette.ice.opacity(0.24 * model)), lineWidth: 1.0)
 
+        // Hanging aisle signs slide past overhead.
+        let signNames = ["TOYS", "SPORT", "HOME", "PETS"]
+        let signSpan = w * 1.25
+        let signShift: CGFloat = reduceMotion ? 0 : (t * w * 0.17).truncatingRemainder(dividingBy: signSpan / 2)
+        let signStyle = Font.system(size: 9, weight: .bold, design: .monospaced)
+        for i in 0..<signNames.count {
+            var sx = w * 0.08 + CGFloat(i) * signSpan / 4 - signShift
+            if sx < -w * 0.18 { sx += signSpan / 2 }
+            if sx > w * 0.94 { sx -= signSpan / 2 }
+            let panel = Path(roundedRect: CGRect(x: sx, y: h * 0.055, width: w * 0.17, height: h * 0.062), cornerRadius: 4)
+            context.stroke(panel, with: .color(HoloGremlinPalette.cyan.opacity(0.55 * model)), lineWidth: 1.0)
+            context.draw(
+                Text(signNames[i]).font(signStyle).foregroundColor(HoloGremlinPalette.ice.opacity(0.75 * model)),
+                at: CGPoint(x: sx + w * 0.085, y: h * 0.086),
+                anchor: .center
+            )
+        }
+
         // Store shelves sliding past on both sides.
         let shelfTop = h * 0.30
         let shelfBottom = laneY + h * 0.02
+        let shelfH = shelfBottom - shelfTop
         let bands: [(CGFloat, CGFloat)] = [(w * 0.06, w * 0.30), (w * 0.70, w * 0.94)]
-        for band in bands {
+        for (bandIndex, band) in bands.enumerated() {
             let bx0 = band.0
-            let bx1 = band.1
-            let bw = bx1 - bx0
+            let bw = band.1 - band.0
             let shift = scroll.truncatingRemainder(dividingBy: bw)
-            let framePath = Path(CGRect(x: bx0, y: shelfTop, width: bw, height: shelfBottom - shelfTop))
+            let framePath = Path(CGRect(x: bx0, y: shelfTop, width: bw, height: shelfH))
             context.stroke(framePath, with: .color(HoloGremlinPalette.cyan.opacity(0.38 * model)), lineWidth: 1.1)
             var shelves = Path()
             for row in 1...3 {
-                let y = shelfTop + (shelfBottom - shelfTop) * CGFloat(row) / 4
+                let y = shelfTop + shelfH * CGFloat(row) / 4
                 shelves.move(to: CGPoint(x: bx0, y: y))
-                shelves.addLine(to: CGPoint(x: bx1, y: y))
+                shelves.addLine(to: CGPoint(x: bx0 + bw, y: y))
             }
             context.stroke(shelves, with: .color(HoloGremlinPalette.cyan.opacity(0.48 * model)), lineWidth: 1.0)
             var goods = Path()
-            for i in 0..<6 {
-                let raw = CGFloat(i) * bw / 6 + bw / 12 - shift
-                let wrapped = raw.truncatingRemainder(dividingBy: bw)
-                let gx = bx0 + (wrapped < 0 ? wrapped + bw : wrapped)
-                let gy = shelfTop + (shelfBottom - shelfTop) * 0.5
-                goods.move(to: CGPoint(x: gx, y: gy))
-                goods.addLine(to: CGPoint(x: gx, y: gy - h * 0.035))
+            var tags = Path()
+            for row in 0..<3 {
+                let baseY = shelfTop + shelfH * CGFloat(row) / 4
+                for i in 0..<3 {
+                    let raw = CGFloat(i) * bw / 3 + bw / 6 - shift
+                    let wrapped = raw.truncatingRemainder(dividingBy: bw)
+                    let gx = bx0 + (wrapped < 0 ? wrapped + bw : wrapped)
+                    let boxW = bw * 0.13
+                    let boxH = shelfH * (row == bandIndex ? 0.19 : 0.15)
+                    goods.addRect(CGRect(x: gx - boxW * 0.5, y: baseY - boxH, width: boxW, height: boxH))
+                    tags.move(to: CGPoint(x: gx, y: baseY + 2))
+                    tags.addLine(to: CGPoint(x: gx, y: baseY + 6))
+                }
             }
-            context.stroke(goods, with: .color(HoloGremlinPalette.amber.opacity(0.55 * model)), lineWidth: 1.2)
+            let tint = bandIndex == 0 ? HoloGremlinPalette.amber : HoloGremlinPalette.neon
+            context.stroke(goods, with: .color(HoloGremlinPalette.ice.opacity(0.42 * model)), lineWidth: 0.9)
+            context.stroke(goods, with: .color(tint.opacity(0.32 * model * pulse)), lineWidth: 2.4)
+            context.stroke(tags, with: .color(HoloGremlinPalette.amber.opacity(0.7 * model)), lineWidth: 1.2)
+            var shelfGlow = Path()
+            shelfGlow.move(to: CGPoint(x: bx0, y: shelfBottom + 2))
+            shelfGlow.addLine(to: CGPoint(x: bx0 + bw, y: shelfBottom + 2))
+            context.stroke(shelfGlow, with: .color(HoloGremlinPalette.neon.opacity(0.75 * model * pulse)), lineWidth: 1.8)
         }
 
         if !reduceMotion && t > 0.2 {
@@ -111,6 +144,22 @@ struct HoloGremlinDriveCanvas: View {
         let baseY = laneY + bob - h * 0.015
         let carTop = baseY - carH
         let wheelR = h * 0.034
+        let glow = Path(ellipseIn: CGRect(x: carX - carW * 0.06, y: baseY + wheelR * 0.55, width: carW * 1.12, height: wheelR * 1.1))
+        context.fill(glow, with: .color(HoloGremlinPalette.cyan.opacity(0.12 * model)))
+        context.stroke(glow, with: .color(HoloGremlinPalette.cyan.opacity(0.35 * model)), lineWidth: 1.0)
+
+        if !reduceMotion && t > 0.25 {
+            var puffs = Path()
+            for i in 0..<4 {
+                let life = (t * 1.6 + CGFloat(i) * 0.25).truncatingRemainder(dividingBy: 1)
+                let px = carX - w * 0.02 - life * w * 0.09
+                let py = baseY - carH * 0.18 + CGFloat(sin(Double(life) * 5.0 + Double(i))) * h * 0.012 - life * h * 0.03
+                let r = wheelR * (0.22 + life * 0.5)
+                puffs.addEllipse(in: CGRect(x: px - r, y: py - r, width: r * 2, height: r * 2))
+            }
+            context.stroke(puffs, with: .color(HoloGremlinPalette.ice.opacity(0.45 * model)), lineWidth: 1.0)
+        }
+
         var bodyPath = Path()
         bodyPath.move(to: CGPoint(x: carX, y: baseY))
         bodyPath.addLine(to: CGPoint(x: carX + carW * 0.04, y: carTop + carH * 0.42))
@@ -157,7 +206,7 @@ struct HoloGremlinDriveCanvas: View {
             context.stroke(spokes, with: .color(HoloGremlinPalette.cyan.opacity(0.80 * model)), lineWidth: 1.1)
         }
 
-        // Gizmo: big ears, round eyes and hands on the wheel.
+        // Gizmo: big flapping ears, round eyes and hands on the wheel.
         let gizmoX = carX + carW * 0.36
         let torsoBottom = carTop + carH * 0.36
         let torsoTop = torsoBottom - h * 0.065
@@ -166,9 +215,13 @@ struct HoloGremlinDriveCanvas: View {
         var ears = Path()
         for side in [-1.0, 1.0] {
             let s = CGFloat(side)
+            let flap: Double = reduceMotion ? 0 : sin(Double(t) * 7.0 + Double(side) * 0.8)
             let baseX = gizmoX + s * headR * 0.55
             let baseY2 = headCenter.y - headR * 0.62
-            let tip = CGPoint(x: gizmoX + s * headR * 2.1, y: headCenter.y - headR * 3.0)
+            let tip = CGPoint(
+                x: gizmoX + s * headR * (2.1 + 0.22 * CGFloat(flap)),
+                y: headCenter.y - headR * (2.9 + 0.35 * CGFloat(flap))
+            )
             ears.move(to: CGPoint(x: baseX - s * headR * 0.25, y: baseY2 + headR * 0.18))
             ears.addLine(to: tip)
             ears.addLine(to: CGPoint(x: baseX + s * headR * 0.42, y: baseY2 - headR * 0.10))
@@ -176,7 +229,6 @@ struct HoloGremlinDriveCanvas: View {
         }
         context.fill(ears, with: .color(HoloGremlinPalette.amber.opacity(0.16 * model)))
         context.stroke(ears, with: .color(HoloGremlinPalette.amber.opacity(0.92 * model)), lineWidth: 1.4)
-
         let torso = Path(roundedRect: CGRect(x: gizmoX - headR * 0.62, y: torsoTop, width: headR * 1.24, height: torsoBottom - torsoTop), cornerRadius: headR * 0.4)
         context.stroke(torso, with: .color(HoloGremlinPalette.cyan.opacity(0.85 * model)), lineWidth: 1.3)
         let head = Path(ellipseIn: CGRect(x: headCenter.x - headR, y: headCenter.y - headR, width: headR * 2, height: headR * 2))
@@ -187,21 +239,54 @@ struct HoloGremlinDriveCanvas: View {
             let eye = Path(ellipseIn: CGRect(x: headCenter.x + s * headR * 0.40 - headR * 0.13, y: headCenter.y - headR * 0.32, width: headR * 0.26, height: headR * 0.26))
             context.fill(eye, with: .color(HoloGremlinPalette.spark.opacity(0.95 * model)))
         }
-        var mouth = Path()
-        mouth.move(to: CGPoint(x: headCenter.x - headR * 0.28, y: headCenter.y + headR * 0.38))
-        mouth.addLine(to: CGPoint(x: headCenter.x + headR * 0.28, y: headCenter.y + headR * 0.38))
+        let mouthOpen: CGFloat = reduceMotion ? 0 : CGFloat(abs(sin(Double(t) * 5.3))) * headR * 0.22
+        let mouth = Path(ellipseIn: CGRect(x: headCenter.x - headR * 0.26, y: headCenter.y + headR * 0.30, width: headR * 0.52, height: headR * 0.14 + mouthOpen))
         context.stroke(mouth, with: .color(HoloGremlinPalette.amber.opacity(0.85 * model)), lineWidth: 1.2)
         let wheelX = gizmoX + headR * 1.7
         let wheelY = torsoTop + h * 0.012
         let steerR = h * 0.022
         let steer = Path(ellipseIn: CGRect(x: wheelX - steerR, y: wheelY - steerR, width: steerR * 2, height: steerR * 2))
         context.stroke(steer, with: .color(HoloGremlinPalette.amber.opacity(0.9 * model)), lineWidth: 1.3)
+        let wobble: CGFloat = reduceMotion ? 0 : CGFloat(sin(Double(t) * 4.0)) * 0.35
+        let ca = CGFloat(cos(Double(wobble)))
+        let sa = CGFloat(sin(Double(wobble)))
+        var steerBar = Path()
+        steerBar.move(to: CGPoint(x: wheelX - ca * steerR, y: wheelY - sa * steerR))
+        steerBar.addLine(to: CGPoint(x: wheelX + ca * steerR, y: wheelY + sa * steerR))
+        context.stroke(steerBar, with: .color(HoloGremlinPalette.ice.opacity(0.8 * model)), lineWidth: 1.1)
         var arms = Path()
         arms.move(to: CGPoint(x: gizmoX + headR * 0.5, y: torsoTop + h * 0.02))
         arms.addLine(to: CGPoint(x: wheelX - steerR, y: wheelY))
         arms.move(to: CGPoint(x: gizmoX + headR * 0.1, y: torsoTop + h * 0.03))
         arms.addLine(to: CGPoint(x: wheelX - steerR * 0.4, y: wheelY + steerR * 0.7))
         context.stroke(arms, with: .color(HoloGremlinPalette.cyan.opacity(0.8 * model)), lineWidth: 1.2)
+
+        // Speed gauge fills with the drive.
+        let gaugeX = w * 0.06
+        let gaugeY = h * 0.925
+        let gaugeW = w * 0.16
+        let gaugeFill: CGFloat = reduceMotion ? 0.7 : CGFloat(0.55 + 0.45 * abs(sin(Double(t) * 1.8)))
+        let gaugeStyle = Font.system(size: 9, weight: .bold, design: .monospaced)
+        context.draw(
+            Text("SPEED").font(gaugeStyle).foregroundColor(HoloGremlinPalette.ice.opacity(0.8 * model)),
+            at: CGPoint(x: gaugeX, y: gaugeY - 12),
+            anchor: .leading
+        )
+        var gauge = Path()
+        gauge.move(to: CGPoint(x: gaugeX, y: gaugeY))
+        gauge.addLine(to: CGPoint(x: gaugeX + gaugeW, y: gaugeY))
+        context.stroke(gauge, with: .color(HoloGremlinPalette.cyan.opacity(0.45 * model)), lineWidth: 2.0)
+        var fill = Path()
+        fill.move(to: CGPoint(x: gaugeX, y: gaugeY))
+        fill.addLine(to: CGPoint(x: gaugeX + gaugeW * min(1, gaugeFill), y: gaugeY))
+        context.stroke(fill, with: .color(HoloGremlinPalette.neon.opacity(0.9 * model * pulse)), lineWidth: 3.0)
+        for i in 1..<4 {
+            let tickX = gaugeX + gaugeW * CGFloat(i) / 4
+            var tick = Path()
+            tick.move(to: CGPoint(x: tickX, y: gaugeY - 5))
+            tick.addLine(to: CGPoint(x: tickX, y: gaugeY + 5))
+            context.stroke(tick, with: .color(HoloGremlinPalette.ice.opacity(0.5 * model)), lineWidth: 1.0)
+        }
 
         // Callout labels appear with the ready phase.
         let reveal: Double
@@ -214,9 +299,10 @@ struct HoloGremlinDriveCanvas: View {
         if frame.calloutsVisible && calloutAlpha > 0.01 {
             let style = Font.system(size: 11, weight: .bold, design: .monospaced)
             let labels: [(String, CGPoint)] = [
-                ("GIZMO", CGPoint(x: gizmoX, y: headCenter.y - headR * 3.4)),
+                ("GIZMO", CGPoint(x: gizmoX, y: headCenter.y - headR * 3.8)),
                 ("GETAWAY KART", CGPoint(x: carX + carW * 0.52, y: baseY + wheelR * 2.3)),
-                ("DEPARTMENT STORE", CGPoint(x: cx, y: shelfTop - 18)),
+                ("DEPARTMENT STORE", CGPoint(x: cx, y: shelfTop - 14)),
+                ("FULL SPEED", CGPoint(x: w * 0.83, y: h * 0.932)),
             ]
             for item in labels {
                 context.draw(
