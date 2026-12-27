@@ -25,6 +25,17 @@ A new folder request or a new folder shortcut shows a folder blueprint. A file o
 
 The animation builds the shape part by part with a HUD, callouts and features. The HUD shows the title, kind, summary, dimensions and features along with the core principles: Skydiving and Freefall. The message stays simple: Build it. Test it. Freefall.
 
+## Gremlin drive scene
+
+A reel of Gizmo driving through a department store inspired a built-in scene. Ask for it on demand:
+
+- "Gremlin driving through a department store"
+- "Gizmo driving"
+- "hologram of a gremlin driving a kart"
+- "show me gizmo"
+
+It shows a Gremlin drive blueprint: a toy kart with spinning wheels, Gizmo with big ears, store shelves on both sides and an escape lane. The ready phase plays a local animation: shelves slide past, the car bobs and weaves, the wheels spin and speed lines streak behind it. Reduce Motion shows a still frame. The scene uses only local shapes. It does not download the video and does not need the network.
+
 ## Behavior and safety
 
 - The panel is click-through and never becomes key. It is hidden from screen capture.
@@ -39,9 +50,11 @@ The animation builds the shape part by part with a HUD, callouts and features. T
 - `app/Sources/FreefallClient/UI/HoloBlueprint.swift`: blueprint model and intent.
 - `app/Sources/FreefallClient/UI/HoloEngine.swift`: shape engine and archetypes.
 - `app/Sources/FreefallClient/UI/HoloEngineActions.swift`: folder, file and window builders and activity mapper.
+- `app/Sources/FreefallClient/UI/HoloGremlin.swift`: gremlin drive builder.
 - `app/Sources/FreefallClient/UI/HoloEngineFurniture.swift`, `HoloEngineRooms.swift`, `HoloEngineFigures.swift`: part builders.
 - `app/Sources/FreefallClient/UI/HoloBlueprintView.swift`, `HoloHud.swift`, `HoloTimeline.swift`: animation and HUD.
+- `app/Sources/FreefallClient/UI/HoloGremlinDriveView.swift`: animated gremlin drive canvas.
 - `app/Sources/FreefallClient/UI/HoloController.swift`: full-screen panel controller and activity state.
 - `app/Sources/FreefallClient/ClientSession.swift`: local session hooks.
-- `app/Tests/FreefallClientTests/HoloBlueprintTests.swift`, `HoloActivityTests.swift`: Swift tests.
-- `tests/test_jarvis_hologram.py`, `tests/test_jarvis_hologram_activity.py`: static checks.
+- `app/Tests/FreefallClientTests/HoloBlueprintTests.swift`, `HoloActivityTests.swift`, `HoloGremlinTests.swift`: Swift tests.
+- `tests/test_jarvis_hologram.py`, `tests/test_jarvis_hologram_activity.py`, `tests/test_jarvis_gremlin.py`: static checks.
