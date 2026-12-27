@@ -85,7 +85,17 @@ The initial local setup uses **one** vision model: [Qwen3-VL 2B Instruct](https:
 ollama pull qwen3-vl:2b-instruct
 ```
 
-The app does not download models automatically. Keep this as the only extra model at first. Do not also pull the optional `llama3.2` or `nomic-embed-text` models just to run the main assistant. Add those later only when you actually want their separate homework or memory-search features. The 40 GB limit is a hard ceiling, not a target; disk space does not increase the Neo's 8 GB unified memory.
+The app does not download models automatically. Keep this as the only extra model at first. Do not also pull the optional `llama3.2` or `nomic-embed-text` models just to run the main assistant. Add those later only when you actually want their separate homework or memory-search features. The brain's total model-download budget is strictly under 15 GB, not a target; count local model weights and caches, and remove old weights before replacing a model. Disk space does not increase the Neo's 8 GB unified memory.
+
+### Optional frontier reasoning with Claude 5.6
+
+When a task needs frontier-level reasoning, ALFRED can use Anthropic's hosted model instead of trying to fit those model weights on the Neo:
+
+1. Open **Settings → Models**, choose **Anthropic**, and save your Anthropic API key.
+2. Set the model field to `claude-opus-5-6` for complex work, or `claude-sonnet-5-6` for everyday coding and knowledge work.
+3. Keep **Local** with `qwen3-vl:2b-instruct` for the on-device profile.
+
+The hosted Claude model is not downloaded to the Mac, so it does not add gigabytes to the local model budget. It does use paid API calls, and when selected, screen images and task context are sent to Anthropic. Do not use this option when you need strict local-only operation; local-only mode refuses hosted planners instead of silently switching.
 
 ## Sources
 
