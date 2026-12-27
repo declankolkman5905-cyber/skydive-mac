@@ -273,6 +273,7 @@ def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_
     assert form["language"] == "en"
     assert "British English" in form["prompt"]
     assert "verbatim" in form["prompt"]
+    assert "Freefall" in form["prompt"] and "FaceTime" in form["prompt"] and "Esc" in form["prompt"]
 
     french = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR")
     assert french.form()["language"] == "fr"

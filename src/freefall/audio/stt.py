@@ -259,8 +259,9 @@ class GroqTranscription(OpenAITranscription):
         super().__init__(model, api_key, base_url, "groq", language)
 
     ENGLISH_PROMPT = (
-        "British English. Transcribe the speaker verbatim. Preserve names, "
-        "app names and on-screen labels; do not translate or paraphrase."
+        "British English. Transcribe the speaker verbatim. Spell product and system names "
+        "exactly: Freefall, Alfred, macOS, FaceTime, Safari, Settings and Esc. "
+        "Preserve names and on-screen labels; do not translate or paraphrase."
     )
 
     def form(self) -> dict[str, str]:
