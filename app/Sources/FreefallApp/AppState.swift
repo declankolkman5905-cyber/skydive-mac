@@ -487,14 +487,13 @@ final class AppState: ObservableObject {
             provider = saved
             model = d.string(forKey: "model") ?? BrainLaunch.provider(named: saved).defaultModel
         } else if Self.existingInstall(d) {
-            // An install from before the first-model pick saved the provider
-            // only when it changed: its implicit choice was OpenAI. Keep it
-            // (and save it), so the consent it gave names the same company.
-            let kept = d.string(forKey: "model") ?? "gpt-6-luna"
-            provider = "OpenAI"
-            model = kept
-            d.set("OpenAI", forKey: "provider")
-            d.set(kept, forKey: "model")
+            // Older builds implicitly fell back to OpenAI when no provider was
+            // stored. That was not an explicit user choice: migrate it to the
+            // free on-device model and never start a hosted provider here.
+            provider = "Local"
+            model = BrainLaunch.provider(named: "Local").defaultModel
+            d.set("Local", forKey: "provider")
+            d.set(model, forKey: "model")
         } else {
             // Never chosen: the first model that works with what is already on
             // this Mac (saved keys now; the Codex and Ollama checks refine it
