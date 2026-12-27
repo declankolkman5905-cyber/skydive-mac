@@ -92,15 +92,15 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
         store.removePersistentDomain(forName: suite)
         store.set(seed.1, forKey: seed.0)
         let s = AppState(store: store)
-        #expect(s.provider == "Local", "\(seed.0)")
-        #expect(s.model == "qwen3.5:2b-q4_K_M")
-        #expect(!s.providerPickedForMe)
-        #expect(store.string(forKey: "provider") == "Local", "saved, so it stays local next launch")
+        #expect(s.provider == "Demo", "\(seed.0)")
+        #expect(s.model == "demo")
+        #expect(s.providerPickedForMe)
+        #expect(store.string(forKey: "provider") == "Demo", "saved, so it stays offline until model discovery")
     }
 }
 
 /// The old disclosureAccepted flag must not become permission for a hosted
-/// provider after migrating the old implicit OpenAI default to Local.
+/// provider after migrating the old implicit OpenAI default to Demo.
 @MainActor @Test func legacyConsentNeverNamesACompanyTheUserDidNotSee() {
     KeychainStore.service = "ai.freefall.first-model-tests"
     let suite = "ai.freefall.app.first-model-legacy"
@@ -108,7 +108,7 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     store.removePersistentDomain(forName: suite)
     store.set(true, forKey: "disclosureAccepted")
     let s = AppState(store: store)
-    #expect(s.provider == "Local")
+    #expect(s.provider == "Demo")
     let openRouter = Disclosure.recipients(provider: "OpenRouter", model: ModelChoice.defaultModel, liveProvider: nil, openAIKey: false)
     #expect(!s.consent.covers(openRouter), "a legacy consent flag cannot authorize a hosted model")
 }
@@ -134,8 +134,8 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     #expect(!s.providerPickedForMe)
 }
 
-/// The next launch reads the same store: it keeps the provider and model the
-/// first launch ended on, never the OpenAI fallback for old installs.
+/// The next launch reads the same store: it keeps the free local or offline
+/// Demo selection, never a hosted provider from an old install.
 @MainActor private func nextLaunch(_ store: UserDefaults) -> AppState {
     let s = AppState(store: store)
     s.keyIsSaved = { _ in false }
@@ -168,6 +168,29 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     let next = nextLaunch(store)
     #expect(next.provider == "Local")
     #expect(next.model == "qwen3.5:2b-q4_K_M")
+}
+
+@MainActor @Test func aSavedHostedProviderMigratesToDemoAndNeverStartsCloud() {
+    KeychainStore.service = "ai.freefall.first-model-tests"
+    let suite = "ai.freefall.app.migrate-hosted-provider"
+    let store = UserDefaults(suiteName: suite)!
+    store.removePersistentDomain(forName: suite)
+    store.set(true, forKey: "onboarded")
+    store.set("OpenAI", forKey: "provider")
+    store.set("gpt-6-luna", forKey: "model")
+
+    let s = AppState(store: store)
+    #expect(s.provider == "Demo")
+    #expect(s.providerSpec == "fake:demo")
+    #expect(s.providerPickedForMe)
+    #expect(store.string(forKey: "provider") == "Demo")
+
+    s.listOllamaModels = { done in done(["qwen3.5:2b-q4_K_M"]) }
+    var finished = false
+    s.pickFirstModel { finished = true }
+    #expect(finished)
+    #expect(s.provider == "Local")
+    #expect(s.providerSpec == "ollama:qwen3.5:2b-q4_K_M")
 }
 
 @MainActor @Test func aTypedModelSurvivesTheNextLaunch() {
