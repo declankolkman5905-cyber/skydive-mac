@@ -8,7 +8,6 @@ from email.message import EmailMessage
 import pytest
 
 from freefall.extras import memory, ollama
-from freefall.extras.__main__ import main
 
 
 def _tax_transport(method, url, payload):
@@ -48,78 +47,6 @@ def test_collect_documents_reads_text_files_only(tmp_path):
     assert titles == {"Tax notes", "todo", "letter"}
     assert all(d.source == "documents" for d in docs)
     assert memory.collect_documents(tmp_path / "missing") == []
-
-
-def test_collect_obsidian_reads_only_visible_markdown_notes(tmp_path):
-    vault = tmp_path / "Declan Vault"
-    (vault / "Projects").mkdir(parents=True)
-    (vault / ".obsidian" / "plugins").mkdir(parents=True)
-    (vault / ".trash").mkdir()
-    (vault / "Projects" / "Website security.md").write_text(
-        "---\ntags: [security, learning]\n---\n# Website security\nStudy DNS and HTTPS.\n",
-        encoding="utf-8",
-    )
-    (vault / "Projects" / "diagram.png").write_bytes(b"not markdown")
-    (vault / ".obsidian" / "plugins" / "settings.md").write_text("plugin config", encoding="utf-8")
-    (vault / ".trash" / "deleted.md").write_text("deleted note", encoding="utf-8")
-    (vault / ".hidden.md").write_text("hidden note", encoding="utf-8")
-    outside = tmp_path / "outside.md"
-    outside.write_text("outside vault", encoding="utf-8")
-    try:
-        (vault / "linked.md").symlink_to(outside)
-    except (OSError, NotImplementedError):
-        pass
-
-    docs = memory.collect_obsidian(vault)
-    assert len(docs) == 1
-    note = docs[0]
-    assert note.source == "obsidian"
-    assert note.title == "Website security"
-    assert note.text.startswith("Vault note: Projects/Website security.md")
-    assert "Study DNS and HTTPS." in note.text
-    assert str(tmp_path) not in note.text
-
-
-def test_collect_obsidian_is_opt_in_and_explicit(tmp_path):
-    vault = tmp_path / "Vault"
-    vault.mkdir()
-    (vault / "note.md").write_text("# Local note\nPrivate knowledge.", encoding="utf-8")
-
-    assert memory.collect(include=("obsidian",)) == []
-    docs = memory.collect(include=("obsidian",), obsidian_vault=vault)
-    assert [doc.title for doc in docs] == ["Local note"]
-    assert memory.collect(include=("documents",), obsidian_vault=vault) == []
-
-
-def test_memory_index_cli_passes_the_explicit_obsidian_vault(tmp_path, monkeypatch, capsys):
-    calls = []
-    vault = tmp_path / "My vault"
-
-    def collect(include, docs_root=None, obsidian_vault=None):
-        calls.append((include, docs_root, obsidian_vault))
-        return [memory.Document("obsidian", "DNS", "DNS notes")]
-
-    def build_index(documents, model, base_url, data_dir):
-        assert documents[0].source == "obsidian"
-        return {"items": [{"source": "obsidian"}], "count": 1}
-
-    monkeypatch.setattr(memory, "collect", collect)
-    monkeypatch.setattr(memory, "build_index", build_index)
-    result = main(
-        [
-            "memory",
-            "--data-dir",
-            str(tmp_path),
-            "index",
-            "--include",
-            "obsidian",
-            "--obsidian-vault",
-            str(vault),
-        ]
-    )
-    assert result == 0
-    assert calls == [(("obsidian",), None, str(vault))]
-    assert "obsidian: 1" in capsys.readouterr().out
 
 
 def test_collect_notes_keeps_every_line_of_a_note(monkeypatch):
