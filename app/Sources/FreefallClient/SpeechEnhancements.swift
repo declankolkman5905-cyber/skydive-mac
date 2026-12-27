@@ -112,14 +112,14 @@ enum SpokenText {
         var text = lines.joined(separator: " ")
         let tick = String(UnicodeScalar(96)!)
         text = replace(tick + "[^" + tick + "]*" + tick, in: text)
-        text = replace(#"!?\\[([^\\]]+)\\]\\([^)]*\\)"#, in: text, with: "$1")
-        text = replace(#"\\[([^\\]]+)\\]\\[[^\\]]*\\]"#, in: text, with: "$1")
-        text = replace(#"(?i)\\b(?:https?://|www\\.)[^\\s<>()]+"#, in: text)
+        text = replace(#"!?\[([^\]]+)\]\([^)]*\)"#, in: text, with: "$1")
+        text = replace(#"\[([^\]]+)\]\[[^\]]*\]"#, in: text, with: "$1")
+        text = replace(#"(?i)\b(?:https?://|www\.)[^\s<>()]+"#, in: text)
         text = replace(#"</?[A-Za-z][^>]*>"#, in: text)
-        text = replace(#"(?i)\\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|applause|music)\\]"#, in: text)
-        text = replace(#"(?i)\\*(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?)[^*]*\\*"#, in: text)
-        text = replace(#"(?m)^\\s*#{1,6}\\s*"#, in: text)
-        text = replace(#"(?m)^\\s*>\\s*"#, in: text)
+        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|applause|music)\]"#, in: text)
+        text = replace(#"(?i)\*(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?)[^*]*\*"#, in: text)
+        text = replace(#"(?m)^\s*#{1,6}\s*"#, in: text)
+        text = replace(#"(?m)^\s*>\s*"#, in: text)
 
         var spoken: [String] = []
         var bullets = 0
@@ -127,21 +127,21 @@ enum SpokenText {
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty else { continue }
-            if line.range(of: #"^\\s*([-*+]|\\d+[.)])\\s+"#, options: .regularExpression) != nil {
+            if line.range(of: #"^\s*([-*+]|\d+[.)])\s+"#, options: .regularExpression) != nil {
                 bullets += 1
                 if bullets > 3 {
                     skipped = true
                     continue
                 }
-                line = replace(#"^\\s*([-*+]|\\d+[.)])\\s+"#, in: line, with: "")
+                line = replace(#"^\s*([-*+]|\d+[.)])\s+"#, in: line, with: "")
             }
             line = replace(#"[*_~]+"#, in: line, with: "")
-            line = replace(#"\\s+"#, in: line).trimmingCharacters(in: .whitespacesAndNewlines)
+            line = replace(#"\s+"#, in: line).trimmingCharacters(in: .whitespacesAndNewlines)
             if !line.isEmpty { spoken.append(line) }
         }
         text = spoken.joined(separator: " ")
         text = replace(#"([!?.,;:])[!?.,;:]+"#, in: text, with: "$1")
-        text = replace(#"\\s+([,.!?;:])"#, in: text, with: "$1")
+        text = replace(#"\s+([,.!?;:])"#, in: text, with: "$1")
         if skipped { text += " More details are on screen." }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
