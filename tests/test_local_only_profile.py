@@ -27,6 +27,18 @@ def isolated_config(monkeypatch, tmp_path):
     return tmp_path
 
 
+def test_fresh_default_is_free_local_only_and_has_no_cloud_support_lanes(isolated_config):
+    cfg = load_config()
+
+    assert cfg.provider == LOCAL_PLANNER
+    assert cfg.local_only is True
+    assert cfg.decider == "local"
+    assert cfg.stt == "off"
+    assert cfg.live_provider == ""
+    assert cfg.grounder == ""
+    assert egress.screen_stays_local(cfg)
+
+
 def test_local_only_selects_offline_support_lanes_and_keeps_one_local_planner(isolated_config):
     cfg = load_config(overrides={"provider": LOCAL_PLANNER, "local_only": True})
 
