@@ -58,8 +58,8 @@ def test_then_the_chatgpt_plan_other_keys_local_and_the_demo():
     assert first_model.pick(keys("anthropic"), lambda: True, never) == "chatgpt:default"
     assert first_model.pick(keys("anthropic"), lambda: False, never) == "anthropic:claude-haiku-5-5"
     assert first_model.pick(keys("deepseek"), lambda: False, never) == "deepseek:deepseek-flash"
-    assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b", "qwen3-vl:4b-instruct"]) == (
-        "ollama:qwen3-vl:4b-instruct"
+    assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b", "qwen3-vl:2b-instruct"]) == (
+        "ollama:qwen3-vl:2b-instruct"
     )
     assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b"]) == "fake:demo", "a text-only model cannot see"
     assert first_model.pick(keys(), lambda: False, lambda: []) == "fake:demo"
@@ -82,7 +82,8 @@ def test_without_a_picks_file_the_static_defaults_still_hold():
 
 
 def test_vision_model_prefers_the_local_default_then_a_vision_name():
-    assert first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct"
+    assert first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct", "qwen3-vl:2b-instruct"]) == "qwen3-vl:2b-instruct"
+    assert first_model.vision_model(["qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct", "keep an already-installed 4B model usable"
     assert first_model.vision_model(["llama3:8b", "qwen2.5vl:7b"]) == "qwen2.5vl:7b"
     assert first_model.vision_model(["ahmadwaqar/holo-3.1:4b-q4"]) == "ahmadwaqar/holo-3.1:4b-q4"
     assert first_model.vision_model(["llama3:8b", " "]) is None
@@ -90,6 +91,8 @@ def test_vision_model_prefers_the_local_default_then_a_vision_name():
 
 def test_the_app_uses_the_same_static_defaults_and_hints():
     launch = BRAIN_LAUNCH.read_text(encoding="utf-8")
+    local = re.search(r'name: "Local".*?defaultModel: "([^"]+)"', launch, re.S)
+    assert local and local.group(1) == first_model.LOCAL_DEFAULT
     for vendor, model in first_model.STATIC_DEFAULTS:
         assert re.search(rf'vendor: "{vendor}".*?\n\s*defaultModel: "{re.escape(model)}"', launch), vendor
     swift = MODEL_CHOICE.read_text(encoding="utf-8")
