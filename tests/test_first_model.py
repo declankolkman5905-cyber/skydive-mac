@@ -156,7 +156,8 @@ def test_a_brain_started_without_a_provider_never_picks_a_company(no_keys, empty
     assert first_model.default_spec() in out
 
 
-def test_a_named_provider_is_used_as_named(no_keys, empty_config, monkeypatch):
+def test_a_named_provider_is_used_only_after_explicit_local_only_opt_out(no_keys, empty_config, monkeypatch):
+    empty_config.write_text("local_only = false\\n")
     monkeypatch.setattr(cli, "load_config", lambda path, overrides: load_config(empty_config, overrides))
     seen = []
 
