@@ -2,6 +2,8 @@
 
 
 from freefall.config import Config
+from freefall.providers.base import Message
+from freefall.providers.openai_compatible import OpenAICompatibleProvider
 
 
 def test_qwen35_reasoning_is_on_by_default():
@@ -30,3 +32,24 @@ def test_model_list_scopes_thinking():
     cfg = Config(ollama={"think": ["qwen3.5:2b-q4_K_M"]})
     assert cfg.ollama_think("qwen3.5:2b-q4_K_M") is True
     assert cfg.ollama_think("qwen3-vl:2b-instruct") is False
+
+
+def test_provider_keeps_qwen35_native_thinking_enabled():
+    model = "qwen3.5:2b-q4_K_M"
+    cfg = Config()
+    provider = OpenAICompatibleProvider(
+        model,
+        api_key=None,
+        base_url="http://localhost:11434/v1",
+        vendor="ollama",
+        think_off=not cfg.ollama_think(model),
+    )
+    payload = provider.payload(
+        [Message("system", "You are a computer-use planner."), Message("user", "Inspect the screen.")],
+        [],
+        1024,
+    )
+
+    assert payload["max_tokens"] == 1024
+    assert "think" not in payload
+    assert "reasoning_effort" not in payload
