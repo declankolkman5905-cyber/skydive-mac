@@ -47,11 +47,11 @@ The Python brain is not separate from the Mac app: it plans, but the native Mac 
 
 The first development target is the MacBook Neo with 8 GB unified memory. Treat this as a constrained local-inference device, not a workstation. Model weights, the context cache, screenshots, macOS and the rest of the app all compete for the same memory.
 
-- Begin testing with compact quantized vision models; the Qwen3-VL 2B download is about 1.9 GB and the 4B Instruct Q4 build is about 3.3 GB. A model's disk download size is not its full runtime memory requirement.
+- Start with exactly one local vision model: Qwen3-VL 2B Instruct, about 1.9 GB. Keep 4B (about 3.3 GB) as a replacement candidate only if testing shows 2B is not capable enough; do not install both by default. A model's disk download size is not its full runtime memory requirement.
 - Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
 - Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
 - Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
-- The available model-storage budget is up to 40 GB. Treat that as a ceiling, not a target: begin with a small test set (for example, Qwen3-VL 2B at about 1.9 GB, Qwen3-VL 4B at about 3.3 GB, and nomic-embed-text at about 274 MB), leave room for app data and caches, and remove models that are not useful. These downloads can be stored side by side, but only one large model should be loaded at a time. Disk capacity does not increase unified memory.
+- The model-storage budget has a hard ceiling of 40 GB, not a target. The initial target is about 1.9 GB for the single 2B vision model, plus normal application data. Do not install a second vision model, a separate text model, or an embedding model until a measured feature need justifies it. Model downloads are never automatic. Count model files and caches against the ceiling, and remove a model before replacing it. Disk capacity does not increase unified memory.
 
 The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
 
@@ -63,10 +63,12 @@ Classify each request before choosing a model or tool: conversation, screen cont
 
 For a strict free profile:
 - Planner: a local vision-language model through Ollama for tasks that need the screenshot.
-- Text reasoner: the strongest practical local text model available on the Mac for analysis, coding and synthesis.
+- Text reasoner: first evaluate Apple Foundation Models as an optional built-in text-only lane on supported macOS/device combinations; this is not yet integrated into the Python planner. Do not download a separate text model as part of initial setup.
 - Fast decider: the local decider/heuristics for bounded choices and checks.
 - Embeddings: local Ollama embeddings for retrieval.
 - Speech: on-device speech recognition and speech output where supported.
+
+The Apple Foundation Models framework is documented for the MacBook Neo with A18 Pro on supported macOS releases; check availability at runtime before using it. See [Apple's Foundation Models availability guide](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models).
 
 Do not silently change to OpenAI, Anthropic, Gemini, OpenRouter, an Ollama cloud tag, or another remote endpoint. A missing local model should produce a clear setup message, not a paid fallback. The existing provider and egress logic is the basis for this; the next implementation step is to make the local-only choice obvious and test it end to end.
 
