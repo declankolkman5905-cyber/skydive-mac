@@ -8,7 +8,7 @@ from typing import AsyncIterator, Sequence
 from ._http import sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 
-API_VERSION = "2026-10-21"
+API_VERSION = "2023-06-01"
 
 # Claude counts thinking against max_tokens, and Claude 5 models think unless
 # told not to (some of them cannot turn it off at all). At the planner's 600
@@ -18,19 +18,6 @@ API_VERSION = "2026-10-21"
 # the Claude 5 output cap, which the server would refuse.
 THINKING_HEADROOM = 2048
 MAX_OUTPUT_CAP = 128000
-CLAUDE_56_MIN_OUTPUT = 16000  # leave adaptive-thinking room for multi-step agent turns
-
-
-def _claude_56_effort(model: str) -> str | None:
-    """Explicit reasoning effort for Claude 5.6 models; Opus gets deeper planning."""
-    name = model.strip().lower()
-    if name.startswith("claude-opus-5-6"):
-        return "high"
-    if name.startswith("claude-sonnet-5-6"):
-        return "medium"
-    return None
-
-
 CLAUDE_GENERATION = re.compile(r"claude-(?:[a-z]+-)?(\d+)")  # claude-haiku-5-5, claude-3-5-haiku-20241022
 
 
@@ -42,13 +29,10 @@ def output_budget(model: str, max_tokens: int) -> int:
     room."""
     if "claude" not in model.lower():
         return max_tokens
-    if _claude_56_effort(model):
-        requested = max(max_tokens, CLAUDE_56_MIN_OUTPUT)
-        return min(max(requested, max_tokens + THINKING_HEADROOM), MAX_OUTPUT_CAP)
     m = CLAUDE_GENERATION.search(model)
     if m and int(m.group(1)) < 5:
         return max_tokens
-    return min(max(max_tokens, max_tokens + THINKING_HEADROOM), MAX_OUTPUT_CAP)
+    return max(max_tokens, min(max_tokens + THINKING_HEADROOM, MAX_OUTPUT_CAP))
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
@@ -67,11 +51,6 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
         # Images before the text of the last user turn, as Anthropic recommends.
         convo[-1]["content"] = blocks + convo[-1]["content"]
     payload = {"model": model, "max_tokens": output_budget(model, max_tokens), "messages": convo, "stream": True}
-    effort = _claude_56_effort(model)
-    if effort:
-        # Claude 5.6 uses adaptive thinking; output_config.effort is its depth
-        # control. Do not send legacy thinking budgets to these models.
-        payload["output_config"] = {"effort": effort}
     if system:
         payload["system"] = system
     return payload
