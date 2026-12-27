@@ -18,6 +18,19 @@ API_VERSION = "2023-06-01"
 # the Claude 5 output cap, which the server would refuse.
 THINKING_HEADROOM = 2048
 MAX_OUTPUT_CAP = 128000
+CLAUDE_56_MIN_OUTPUT = 16000  # leave adaptive-thinking room for multi-step agent turns
+
+
+def _claude_56_effort(model: str) -> str | None:
+    """Explicit reasoning effort for Claude 5.6 models; Opus gets deeper planning."""
+    name = model.strip().lower()
+    if name.startswith("claude-opus-5-6"):
+        return "high"
+    if name.startswith("claude-sonnet-5-6"):
+        return "medium"
+    return None
+
+
 CLAUDE_GENERATION = re.compile(r"claude-(?:[a-z]+-)?(\d+)")  # claude-haiku-5-5, claude-3-5-haiku-20241022
 
 
@@ -27,12 +40,14 @@ def output_budget(model: str, max_tokens: int) -> int:
     is not Claude (behind a compatible server) may have a lower output cap:
     both get what the caller asked for. A Claude name we cannot read gets the
     room."""
-    if "claude" not in model:
+    if "claude" not in model.lower():
         return max_tokens
+    if _claude_56_effort(model):
+        return min(max(max_tokens, CLAUDE_56_MIN_OUTPUT), MAX_OUTPUT_CAP)
     m = CLAUDE_GENERATION.search(model)
     if m and int(m.group(1)) < 5:
         return max_tokens
-    return max(max_tokens, min(max_tokens + THINKING_HEADROOM, MAX_OUTPUT_CAP))
+    return min(max(max_tokens, max_tokens + THINKING_HEADROOM), MAX_OUTPUT_CAP)
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
@@ -51,6 +66,11 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
         # Images before the text of the last user turn, as Anthropic recommends.
         convo[-1]["content"] = blocks + convo[-1]["content"]
     payload = {"model": model, "max_tokens": output_budget(model, max_tokens), "messages": convo, "stream": True}
+    effort = _claude_56_effort(model)
+    if effort:
+        # Claude 5.6 uses adaptive thinking; output_config.effort is its depth
+        # control. Do not send legacy thinking budgets to these models.
+        payload["output_config"] = {"effort": effort}
     if system:
         payload["system"] = system
     return payload
