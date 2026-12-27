@@ -95,14 +95,15 @@ enum SpokenText {
         var text = lines.joined(separator: "\n")
         let tick = String(UnicodeScalar(96)!)
         text = replace(tick + "[^" + tick + "]*" + tick, in: text)
-        text = replace(#"!?\[([^\]]+)\]\([^)]*\)"#, in: text, with: "$1")
+        text = replace(#"!?\[([^\]]*)\]\([^)]*\)"#, in: text, with: "$1")
         text = replace(#"\[([^\]]+)\]\[[^\]]*\]"#, in: text, with: "$1")
         text = replace(#"(?i)\b(?:https?://|www\.)[^\s<>()]+"#, in: text)
         text = replace(#"</?[A-Za-z][^>]*>"#, in: text)
-        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|applause|music)\]"#, in: text)
+        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|applause|music|sound effects?)\]"#, in: text)
+        text = replace(#"(?i)\((?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat)[^)]*\)"#, in: text)
         text = replace(#"(?i)\*(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?)[^*]*\*"#, in: text)
-        text = replace(#"(?m)^\s*#{1,6}\s*"#, in: text)
-        text = replace(#"(?m)^\s*>\s*"#, in: text)
+        text = replace(#"(?m)^[ \t]*#{1,6}[ \t]*"#, in: text)
+        text = replace(#"(?m)^[ \t]*>[ \t]?"#, in: text)
 
         var spoken: [String] = []
         var bullets = 0
@@ -110,6 +111,17 @@ enum SpokenText {
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty else { continue }
+            if line.hasPrefix("|"), line.hasSuffix("|") {
+                let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                let values = cells.filter { !$0.isEmpty }
+                if !values.isEmpty && values.allSatisfy({ $0.allSatisfy({ $0 == "-" || $0 == ":" }) }) { continue }
+                bullets += 1
+                if bullets > 3 {
+                    skipped = true
+                    continue
+                }
+                line = values.joined(separator: ", ")
+            }
             if line.range(of: #"^\s*([-*+]|\d+[.)])\s+"#, options: .regularExpression) != nil {
                 bullets += 1
                 if bullets > 3 {
