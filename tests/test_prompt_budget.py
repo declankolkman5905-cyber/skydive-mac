@@ -1,6 +1,6 @@
 """The planner keeps useful recent context without bloating small local models."""
 
-from freefall.brain.prompt import build_context
+from freefall.brain.prompt import build_context, system_prompt
 from freefall.elements import MAX_PROMPT_ELEMENTS, ElementTable
 from freefall.types import Frame
 
@@ -83,3 +83,12 @@ def test_planner_element_view_is_smaller_than_the_validated_table():
     assert len(table) == 100
     assert table.get(100)["title"] == "Button 100"
     assert len(table.lines(limit=MAX_PROMPT_ELEMENTS)) == MAX_PROMPT_ELEMENTS
+
+
+def test_small_model_prompt_decomposes_complex_tasks_and_verifies_outcomes():
+    prompt = system_prompt("pixels", platform="macos")
+
+    assert "checklist of 2-5 sub-tasks" in prompt
+    assert "mark it done only after the screenshot visibly confirms its result" in prompt
+    assert "Treat clicks, typing and submits as attempts, not proof" in prompt
+    assert "at most 4" in prompt
