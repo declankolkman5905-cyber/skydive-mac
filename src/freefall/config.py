@@ -190,8 +190,8 @@ DRIVE_MAX_TURNS = 10
 
 @dataclass
 class Config:
-    provider: str = "ollama:qwen3.5:4b-q4_K_M"  # free local vision + reasoning model
-    decider: str = "openai:gpt-6-luna"
+    provider: str = "ollama:qwen3.5:2b-q4_K_M"  # free local vision + reasoning model
+    decider: str = "local"
     dry_run: bool = True
 
     # capture
@@ -257,7 +257,7 @@ class Config:
     dexter_allow_cleartext: bool = False
 
     # voice
-    stt: str = "openai:gpt-4o-mini-transcribe"  # "whisper-local" keeps the audio on this Mac
+    stt: str = "off"  # "whisper-local" keeps the audio on this Mac
     # Spoken language as an ISO 639-1 code ("es", "fr", "pt-BR" -> "pt"); ""
     # = detect. Sent to the transcription call and named in the planner prompt.
     stt_language: str = ""
@@ -306,7 +306,7 @@ class Config:
     memory_hints: bool = False
     # Refuse hosted model/data lanes. Live mode is disabled unless its backend
     # is local; user-invoked web/MCP integrations remain separate network tools.
-    local_only: bool = False  # enable strict egress blocking when explicitly requested
+    local_only: bool = True  # strict local-only profile; cloud lanes require an explicit user opt-out
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
