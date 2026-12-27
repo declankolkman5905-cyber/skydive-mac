@@ -1199,6 +1199,11 @@ class Session:
         if not text.strip():
             raise ValueError("empty task")
         self.validate_mode(mode or self.mode)
+        if getattr(self.cfg, "local_only", False):
+            # The owner and model-created tasks use the same local-only fence
+            # as MCP callers; an explicit provider override cannot bypass it.
+            provider = egress.check("provider", provider or self.cfg.provider, self.cfg)
+            decider = egress.check("decider", decider or self.cfg.decider, self.cfg)
         routine = None
         if user and key is None and provider is None:
             request = extras_voice.match(text)
@@ -1737,12 +1742,12 @@ class Session:
         spec = provider or cfg.live_provider
         # The app that started the brain sends the user's Live choice; any
         # other client picks only what the brain's config allows (#957/#958).
-        if provider and not self.owner:
+        if cfg.local_only or (provider and not self.owner):
             try:
-                spec = egress.check("live provider", provider, cfg)
+                spec = egress.check("live provider", spec, cfg)
             except ValueError as exc:
                 log(f"refused live.start: {exc}")
-                await self.emit("live.state", on=False, provider=redact(provider[:256]), error=str(exc))
+                await self.emit("live.state", on=False, provider=redact(spec[:256]), error=str(exc))
                 raise LiveStartError(str(exc)) from None
         if voice_stays_local(cfg) and split_spec(spec)[0] != "fake":
             # Live streams the microphone to its model; "voice stays on this
@@ -1762,7 +1767,7 @@ class Session:
         # fallback only when the brain's config allows it too.
         candidates = [spec]
         for alt in fallbacks(spec):
-            if not self.owner:
+            if cfg.local_only or not self.owner:
                 try:
                     egress.check("live provider", alt, cfg)
                 except ValueError:
@@ -1774,7 +1779,9 @@ class Session:
             try:
                 backend = make_backend(candidate, cfg, silence_ms=cfg.live_silence_ms)
                 grounder = None
-                if cfg.grounder:
+                if cfg.grounder and (
+                    not getattr(cfg, "local_only", False) or egress.is_local("provider", cfg.grounder, cfg)
+                ):
                     try:
                         grounder = ProviderGrounder(cfg.grounder, cfg)
                     except Exception:

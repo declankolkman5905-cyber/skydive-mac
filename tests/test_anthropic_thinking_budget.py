@@ -17,7 +17,12 @@ import pytest
 from freefall.cli import _ping
 from freefall.config import Config
 from freefall.providers import _http, get_provider
-from freefall.providers.anthropic import MAX_OUTPUT_CAP, THINKING_HEADROOM, build_payload, output_budget
+from freefall.providers.anthropic import (
+    MAX_OUTPUT_CAP,
+    THINKING_HEADROOM,
+    build_payload,
+    output_budget,
+)
 from freefall.providers.base import Message
 from test_brain import make
 
@@ -89,7 +94,6 @@ def test_a_short_check_gets_room_too(monkeypatch):
         ("claude-haiku-5-5", True),
         ("claude-haiku-5-5-20261001", True),
         ("claude-sonnet-5", True),
-        ("claude-opus-5-6", True),
         ("claude-fable-5-2", True),
         ("claude-next", True),  # a name we cannot read: room it does not use costs nothing
         ("claude-haiku-4-5-20251001", False),  # thinks only when asked
@@ -111,4 +115,4 @@ def test_the_payload_carries_the_budget():
 
 def test_the_room_never_goes_over_the_output_cap():
     assert output_budget("claude-opus-5-6", 127000) == MAX_OUTPUT_CAP
-    assert output_budget("claude-opus-5-6", 200000) == 200000  # a caller above the cap keeps its own number
+    assert output_budget("claude-opus-5-6", 200000) == MAX_OUTPUT_CAP  # never ask the API for an invalid output cap

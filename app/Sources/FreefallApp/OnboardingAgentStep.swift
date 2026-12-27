@@ -65,8 +65,7 @@ struct OnboardingKeyForm {
 /// checked before it is saved, or Ollama on this Mac), then the Demo model.
 extension OnboardingView {
     static let manualProviders: [(value: String, title: String)] = [
-        ("OpenAI", "OpenAI"), ("Anthropic", "Anthropic"), ("Gemini", "Gemini"),
-        ("OpenRouter", "OpenRouter"), ("DeepSeek", "DeepSeek"), ("Local", "Ollama"),
+        ("Local", "Ollama"),
     ]
 
     var chosen: BrainLaunch.Provider { BrainLaunch.provider(named: state.provider) }
@@ -103,7 +102,7 @@ extension OnboardingView {
 
     /// Under the Demo model. Not "nothing leaves this Mac": with a saved key,
     /// speech to text and the safety check still go to that company.
-    static let demoLine = "Demo runs on this Mac and never acts. It shows a plan and where it would act. Pick a real model to get work done."
+    static let demoLine = "Demo runs on this Mac and never acts. It shows a plan only. Choose Local to run the free Qwen3.5 model on this Mac."
 
     static let firstLookHint = "A dry run with no model, no key and no permission: Freefall turns the words into a "
         + "scroll and shows it. Nothing moves, nothing is captured and nothing leaves this Mac."
@@ -142,7 +141,6 @@ extension OnboardingView {
     @ViewBuilder var agentStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             firstLookSection
-            signedInSection
             manualSection
             if state.provider == "Demo" {
                 HStack(spacing: 10) {
@@ -155,8 +153,6 @@ extension OnboardingView {
                     .obControl("Just looking? Use the Demo model", hint: "A scripted model with no key and no network, for a first look")
             }
         }
-        // Ask each agent CLI whether it is signed in, once, when this page shows.
-        .onAppear { if state.agentAccounts.isEmpty && !isStatic { state.checkAgentAccounts() } }
     }
 
     // MARK: Signed in on this Mac
@@ -268,7 +264,7 @@ extension OnboardingView {
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(OBTextButton())
-            .obControl("Configure manually", hint: "An API key, kept in the Keychain, or a model running on this Mac",
+            .obControl("Configure manually", hint: "Choose the model that runs on this Mac; no API key is needed",
                        value: showManual ? "Open" : "Closed")
             if showManual {
                 VStack(alignment: .leading, spacing: 10) {
@@ -281,13 +277,11 @@ extension OnboardingView {
                         } else {
                             keyRow
                         }
-                        modelRow
-                        ModelPicksNote(provider: state.provider, model: state.model)
+                        Text("Qwen3.5 2B Q4_K_M · about 1.9 GB · image input and built-in reasoning")
+                            .font(.system(.callout, weight: .semibold, design: .rounded)).foregroundStyle(OB.ink)
                         Text(dataLine(state.provider)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
-                    }
-                    if !state.chatgptSignIn.usable, state.chatgptSignIn != .unchecked, state.chatgptSignIn != .missing {
-                        Label("ChatGPT plan: \(state.chatgptSignIn.summary)", systemImage: "info.circle")
-                            .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                        Text("Runs on this Mac. No paid API, account or extra text model.")
+                            .font(.callout).foregroundStyle(OB.ink2)
                     }
                 }
                 .padding(14)

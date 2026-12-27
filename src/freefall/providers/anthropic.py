@@ -27,7 +27,7 @@ def output_budget(model: str, max_tokens: int) -> int:
     is not Claude (behind a compatible server) may have a lower output cap:
     both get what the caller asked for. A Claude name we cannot read gets the
     room."""
-    if "claude" not in model:
+    if "claude" not in model.lower():
         return max_tokens
     m = CLAUDE_GENERATION.search(model)
     if m and int(m.group(1)) < 5:

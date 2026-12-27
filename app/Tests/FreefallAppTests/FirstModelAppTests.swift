@@ -29,30 +29,30 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     #expect(store.string(forKey: "model") == s.model)
 }
 
-@MainActor @Test func theSlowChecksUpgradeThePickBeforeTheFirstConnect() {
+@MainActor @Test func aChatGPTSignInNeverUpgradesTheFreeLocalPicker() {
     let (s, _) = freshState()
-    s.checkCodexSignIn = { [unowned s] done in
-        s.chatgptSignIn = .chatgpt
+    var codexChecks = 0
+    s.checkCodexSignIn = { done in
+        codexChecks += 1
         done()
     }
     var finished = false
     s.pickFirstModel { finished = true }
-    let deadline = Date().addingTimeInterval(2)
-    while !finished, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
     #expect(finished)
-    #expect(s.provider == ChatGPTPlan.providerName)
-    #expect(s.providerPickedForMe, "still the app's pick, not the user's")
+    #expect(codexChecks == 0, "automatic first-run selection never checks or uses a paid plan")
+    #expect(s.provider == "Demo")
+    #expect(s.providerPickedForMe)
 }
 
 @MainActor @Test func aPulledOllamaVisionModelIsUsedWhenNothingElseWorks() {
     let (s, _) = freshState()
-    s.listOllamaModels = { done in done(["llama3:8b", "qwen2.5vl:7b"]) }
+    s.listOllamaModels = { done in done(["llama3:8b", "qwen3.5:2b-q4_K_M"]) }
     var finished = false
     s.pickFirstModel { finished = true }
     let deadline = Date().addingTimeInterval(2)
     while !finished, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
     #expect(s.provider == "Local")
-    #expect(s.model == "qwen2.5vl:7b")
+    #expect(s.model == "qwen3.5:2b-q4_K_M")
 }
 
 @MainActor @Test func aProviderTheUserChoseIsNeverReplaced() {
@@ -70,24 +70,16 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     #expect(s.provider == "Anthropic")
 }
 
-/// The disclosure names the company of the provider actually picked: a pick
-/// that changes the company needs a new consent before anything is sent.
-@MainActor @Test func aPickThatChangesTheCompanyAsksForTheDisclosureAgain() {
+/// A saved provider key is not permission to use a hosted model.
+@MainActor @Test func aSavedProviderKeyNeverChangesTheFreeLocalModel() {
     let (s, _) = freshState()
-    s.consent = Disclosure.Consent(accepted: Set(s.recipients(includeLive: false)))  // consent given for Demo
-    s.keyIsSaved = { $0 == "OPENROUTER_API_KEY" }
+    s.keyIsSaved = { $0 == "OPENROUTER_API_KEY" || $0 == "OPENAI_API_KEY" }
+    s.listOllamaModels = { done in done(["qwen3.5:2b-q4_K_M"]) }
     var finished = false
     s.pickFirstModel { finished = true }
     #expect(finished)
-    #expect(s.provider == "OpenRouter")
-    #expect(s.providerSpec == ModelChoice.defaultSpec)
-    #expect(!s.disclosureAccepted, "OpenRouter was never shown in the disclosure")
-    var disclosures = 0
-    s.showDisclosure = { disclosures += 1 }
-    s.connect()
-    #expect(disclosures == 1)
-    #expect(s.session == nil, "nothing is sent before the user accepts the new company")
-    #expect(s.disclosureText.contains("OpenRouter"))
+    #expect(s.provider == "Local")
+    #expect(s.model == "qwen3.5:2b-q4_K_M")
 }
 
 /// An install from before the pick saved the provider only when it changed:
@@ -100,15 +92,15 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
         store.removePersistentDomain(forName: suite)
         store.set(seed.1, forKey: seed.0)
         let s = AppState(store: store)
-        #expect(s.provider == "OpenAI", "\(seed.0)")
-        #expect(s.model == "gpt-6-luna")
-        #expect(!s.providerPickedForMe)
-        #expect(store.string(forKey: "provider") == "OpenAI", "saved, so it stays the same next launch")
+        #expect(s.provider == "Demo", "\(seed.0)")
+        #expect(s.model == "demo")
+        #expect(s.providerPickedForMe)
+        #expect(store.string(forKey: "provider") == "Demo", "saved, so it stays offline until model discovery")
     }
 }
 
-/// The old disclosureAccepted flag becomes consent to the companies of the
-/// provider the install used (OpenAI), never to one a pick would choose.
+/// The old disclosureAccepted flag must not become permission for a hosted
+/// provider after migrating the old implicit OpenAI default to Demo.
 @MainActor @Test func legacyConsentNeverNamesACompanyTheUserDidNotSee() {
     KeychainStore.service = "ai.freefall.first-model-tests"
     let suite = "ai.freefall.app.first-model-legacy"
@@ -116,10 +108,9 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     store.removePersistentDomain(forName: suite)
     store.set(true, forKey: "disclosureAccepted")
     let s = AppState(store: store)
-    #expect(s.provider == "OpenAI")
-    #expect(s.consent.covers(["OpenAI"]))
+    #expect(s.provider == "Demo")
     let openRouter = Disclosure.recipients(provider: "OpenRouter", model: ModelChoice.defaultModel, liveProvider: nil, openAIKey: false)
-    #expect(!s.consent.covers(openRouter), "OpenRouter was never shown to this user")
+    #expect(!s.consent.covers(openRouter), "a legacy consent flag cannot authorize a hosted model")
 }
 
 /// A model the user typed is their choice: the next launch's pick keeps it.
@@ -143,8 +134,8 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     #expect(!s.providerPickedForMe)
 }
 
-/// The next launch reads the same store: it keeps the provider and model the
-/// first launch ended on, never the OpenAI fallback for old installs.
+/// The next launch reads the same store: it keeps the free local or offline
+/// Demo selection, never a hosted provider from an old install.
 @MainActor private func nextLaunch(_ store: UserDefaults) -> AppState {
     let s = AppState(store: store)
     s.keyIsSaved = { _ in false }
@@ -166,16 +157,40 @@ private func freshState(suite: String = "ai.freefall.app.first-model-tests") -> 
     #expect(next.providerPickedForMe, "still the app's pick, so a better one may replace it")
 }
 
-@MainActor @Test func aFreshPickChangedByTheSlowChecksSurvivesTheNextLaunch() {
+@MainActor @Test func aFreshPickUsesTheCompactLocalModelAndSurvivesTheNextLaunch() {
     let (s, store) = freshState(suite: "ai.freefall.app.first-model-relaunch")
     s.keyIsSaved = { $0 == "OPENROUTER_API_KEY" }
+    s.listOllamaModels = { done in done(["qwen3.5:2b-q4_K_M"]) }
     var finished = false
     s.pickFirstModel { finished = true }
     #expect(finished)
     s.onboarded = true
     let next = nextLaunch(store)
-    #expect(next.provider == "OpenRouter")
-    #expect(next.model == s.model)
+    #expect(next.provider == "Local")
+    #expect(next.model == "qwen3.5:2b-q4_K_M")
+}
+
+@MainActor @Test func aSavedHostedProviderMigratesToDemoAndNeverStartsCloud() {
+    KeychainStore.service = "ai.freefall.first-model-tests"
+    let suite = "ai.freefall.app.migrate-hosted-provider"
+    let store = UserDefaults(suiteName: suite)!
+    store.removePersistentDomain(forName: suite)
+    store.set(true, forKey: "onboarded")
+    store.set("OpenAI", forKey: "provider")
+    store.set("gpt-6-luna", forKey: "model")
+
+    let s = AppState(store: store)
+    #expect(s.provider == "Demo")
+    #expect(s.providerSpec == "fake:demo")
+    #expect(s.providerPickedForMe)
+    #expect(store.string(forKey: "provider") == "Demo")
+
+    s.listOllamaModels = { done in done(["qwen3.5:2b-q4_K_M"]) }
+    var finished = false
+    s.pickFirstModel { finished = true }
+    #expect(finished)
+    #expect(s.provider == "Local")
+    #expect(s.providerSpec == "ollama:qwen3.5:2b-q4_K_M")
 }
 
 @MainActor @Test func aTypedModelSurvivesTheNextLaunch() {

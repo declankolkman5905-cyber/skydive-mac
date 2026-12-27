@@ -483,29 +483,34 @@ final class AppState: ObservableObject {
         }
         mode = InputMode(rawValue: d.string(forKey: "mode") ?? "") ?? .background
         brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
-        if let saved = d.string(forKey: "provider") {
-            provider = saved
-            model = d.string(forKey: "model") ?? BrainLaunch.provider(named: saved).defaultModel
-        } else if Self.existingInstall(d) {
-            // An install from before the first-model pick saved the provider
-            // only when it changed: its implicit choice was OpenAI. Keep it
-            // (and save it), so the consent it gave names the same company.
-            let kept = d.string(forKey: "model") ?? "gpt-6-luna"
-            provider = "OpenAI"
-            model = kept
-            d.set("OpenAI", forKey: "provider")
-            d.set(kept, forKey: "model")
+        if let saved = d.string(forKey: "provider"), saved == "Local" {
+            // The only model ALFRED auto-loads is the small Neo-safe default.
+            // A previously typed 4B/8B model is not kept on this 8 GB Mac.
+            provider = "Local"
+            model = BrainLaunch.provider(named: "Local").defaultModel
+            d.set(model, forKey: "model")
+        } else if let saved = d.string(forKey: "provider"), saved == "Demo" {
+            provider = "Demo"
+            model = BrainLaunch.provider(named: "Demo").defaultModel
+            d.set(model, forKey: "model")
+        } else if d.string(forKey: "provider") != nil || Self.existingInstall(d) {
+            // Older builds could persist a hosted provider or an implicit
+            // OpenAI fallback. Move those installs to offline Demo first;
+            // the local Ollama discovery step upgrades to Qwen only when the
+            // exact compact model is already installed.
+            provider = "Demo"
+            model = BrainLaunch.provider(named: "Demo").defaultModel
+            d.set("Demo", forKey: "provider")
+            d.set(model, forKey: "model")
+            d.set(true, forKey: "providerPickedForMe")
         } else {
-            // Never chosen: the first model that works with what is already on
-            // this Mac (saved keys now; the Codex and Ollama checks refine it
-            // in pickFirstModel). Nothing is sent before the disclosure names
-            // this provider's company.
+            // No model has been chosen: stay in offline Demo until the exact
+            // compact local model is found by the Ollama discovery step.
             let first = ModelChoice.firstWorking(keySaved: { AppState.keyPresence.has($0) }, chatgpt: .unchecked,
                                                  ollamaModels: [])
             provider = first.provider
             model = first.model
-            // didSet does not run in init: save the pick, or the next launch
-            // would see an existing install and fall back to OpenAI.
+            // didSet does not run in init: persist the offline-first choice.
             d.set(first.provider, forKey: "provider")
             d.set(first.model, forKey: "model")
             d.set(true, forKey: "providerPickedForMe")

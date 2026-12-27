@@ -93,6 +93,8 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "risk_check",
         "risk_threshold",
         "risk_timeout_s",
+        # A cloned working directory cannot switch off the owner's local-only profile.
+        "local_only",
         "risk_fast_path",
         "confirmations",
         "drive_allowed",
@@ -188,8 +190,8 @@ DRIVE_MAX_TURNS = 10
 
 @dataclass
 class Config:
-    provider: str = "openrouter:anthropic/claude-haiku-5.5"  # model_picks.json best overall
-    decider: str = "openai:gpt-6-luna"
+    provider: str = "ollama:qwen3.5:2b-q4_K_M"  # free local vision + reasoning model
+    decider: str = "local"
     dry_run: bool = True
 
     # capture
@@ -208,7 +210,7 @@ class Config:
     # file, FREEFALL_MAX_TURNS or --max-turns, is used in every mode.
     max_turns: int = 0
     max_seconds: float = 120.0
-    max_tokens: int = 600
+    max_tokens: int = 1024
     frames_per_turn: int = 1
     app_response_timeout_s: float = 1.5
     coordinate_space: str = "auto"  # how the planner writes X Y: auto (per provider) | pixels | norm1000
@@ -255,7 +257,7 @@ class Config:
     dexter_allow_cleartext: bool = False
 
     # voice
-    stt: str = "openai:gpt-4o-mini-transcribe"  # "whisper-local" keeps the audio on this Mac
+    stt: str = "off"  # "whisper-local" keeps the audio on this Mac
     # Spoken language as an ISO 639-1 code ("es", "fr", "pt-BR" -> "pt"); ""
     # = detect. Sent to the transcription call and named in the planner prompt.
     stt_language: str = ""
@@ -267,8 +269,8 @@ class Config:
     stt_early: str = "auto"
 
     # live mode (README: Live mode)
-    live_provider: str = "gemini-live:gemini-live-1"
-    grounder: str = "gemini-computer-use:gemini-3.5-flash-lite"  # "" = AX only
+    live_provider: str = ""
+    grounder: str = ""  # disabled by default; AX-only screen understanding
     live_silence_ms: int = 300  # end-of-speech silence before the live model answers
 
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off
@@ -278,9 +280,9 @@ class Config:
     codex_bin: str = ""
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
-    # Ollama: thinking is off by default so thinking models
-    # answer with command lines fast. [ollama] think = true keeps it on for
-    # every model; think = ["qwen3-vl:8b"] keeps it on for those models only.
+    # Ollama: thinking is off by default for most models. Qwen3.5's native
+    # reasoning stays on unless [ollama] think explicitly overrides it.
+    # [ollama] think = true enables it for all models; a list scopes it.
     ollama: dict[str, Any] = field(default_factory=dict)
     # OpenAI-compatible servers (openai-compatible, lmstudio, vllm, and
     # ollama with thinking kept on): sent as `reasoning_effort` when set, e.g.
@@ -302,6 +304,9 @@ class Config:
     # provider is selected and never into run logs. Building the index and
     # querying it need local Ollama. False: memory is never added.
     memory_hints: bool = False
+    # Refuse hosted model/data lanes. Live mode is disabled unless its backend
+    # is local; user-invoked web/MCP integrations remain separate network tools.
+    local_only: bool = True  # strict local-only profile; cloud lanes require an explicit user opt-out
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
@@ -345,8 +350,15 @@ class Config:
         return (env or self.base_urls.get(vendor) or "").rstrip("/")
 
     def ollama_think(self, model: str) -> bool:
-        """True when config keeps Ollama thinking on for `model`."""
-        think = self.ollama.get("think", False)
+        """Whether Ollama reasoning is enabled for this model.
+
+        Qwen3.5 is a reasoning-first model and thinks by default. Other Ollama
+        models keep the historical fast/no-thinking default unless configured.
+        An explicit `think` setting always wins.
+        """
+        think = self.ollama.get("think")
+        if think is None:
+            return model.lower().startswith("qwen3.5")
         if isinstance(think, list):
             return model in think
         return think is True
@@ -684,9 +696,14 @@ def load_config(
     cfg.stt_early = early
     # public #1220: a planner on this computer keeps the safety check and
     # speech-to-text on it too, unless the user named a hosted one.
-    from .safety.egress import keep_local
+    from .safety.egress import keep_local, keep_local_only
 
     cfg.kept_local = keep_local(cfg)
+    if cfg.local_only:
+        try:
+            cfg.kept_local.extend(keep_local_only(cfg))
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
     return cfg
 
 
