@@ -291,9 +291,7 @@ def collect_obsidian(vault: str | Path | None) -> list[Document]:
         directories[:] = [
             name
             for name in sorted(directories, key=str.casefold)
-            if not name.startswith(".")
-            and name.casefold() not in excluded
-            and not (current_path / name).is_symlink()
+            if not name.startswith(".") and name.casefold() not in excluded and not (current_path / name).is_symlink()
         ]
         for name in sorted(filenames, key=str.casefold):
             if len(docs) >= MAX_FILES:
