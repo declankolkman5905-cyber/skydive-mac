@@ -77,27 +77,21 @@ make demo
 
 Hosted models can cost money; local models do not. Read [README.md](README.md#what-leaves-your-computer) and [SECURITY.md](SECURITY.md) before you give it access to your screen or accounts.
 
-### Lightweight local setup for MacBook Neo
+### Lightweight, free local setup for MacBook Neo
 
-The initial local setup uses **one** vision model: [Qwen3-VL 2B Instruct](https://ollama.com/library/qwen3-vl:2b-instruct), about 1.9 GB on disk. After installing Ollama, pull it only when you are ready to use the Local provider:
+The stronger local default is [Qwen3.5 4B Q4_K_M](https://ollama.com/library/qwen3.5:4b-q4_K_M), an open-weight multimodal reasoning model with vision, tool-use and built-in thinking. The quantized Ollama download is about **3.3 GB** and is Apache 2.0 licensed. It runs locally through Ollama; after the one-time download, inference does not require a paid API or send prompts to a model company.
+
+Install Ollama, then pull this one model only when you are ready:
 
 ```bash
-ollama pull qwen3-vl:2b-instruct
+ollama pull qwen3.5:4b-q4_K_M
 ```
 
-The app does not download models automatically. Keep this as the only extra model at first. Do not also pull the optional `llama3.2` or `nomic-embed-text` models just to run the main assistant. Add those later only when you actually want their separate homework or memory-search features. The brain's total model-download budget is strictly under 15 GB, not a target; count local model weights and caches, and remove old weights before replacing a model. Disk space does not increase the Neo's 8 GB unified memory.
+Qwen3.5 thinking is enabled by default in the brain for this model. The planner understands its `<think>...</think>` reasoning blocks and only executes commands from the final answer, not draft actions in the thinking. Other Ollama models keep the existing fast default unless the user opts in to thinking.
 
-### Optional frontier reasoning with Claude 5.6
+The Neo has 8 GB of unified memory, so a 4B model is still a tight fit. Ollama's small-memory default context is deliberately conservative; long-context work will be more limited than on a machine with more RAM. Keep only one main model loaded, leave optional Llama and embedding downloads off, and remove replaced weights rather than collecting models. The brain's total model-download budget is strictly **under 15 GB**; this is a ceiling, not a target. The model file size is not the same as its full runtime memory use.
 
-When a task needs frontier-level reasoning, ALFRED can use Anthropic's hosted model instead of trying to fit those model weights on the Neo:
-
-1. Open **Settings → Models**, choose **Anthropic**, and save your Anthropic API key.
-2. Set the model field to `claude-opus-5-6` for complex work, or `claude-sonnet-5-6` for everyday coding and knowledge work.
-3. Keep **Local** with `qwen3-vl:2b-instruct` for the on-device profile.
-
-The Anthropic adapter sends **high effort** for Opus 5.6 and **medium effort** for Sonnet 5.6. It gives each turn a 16,000-token budget by default, adds 2,048 tokens of headroom when the requested reply is larger, and never exceeds the API's 128,000-token output cap. Claude 5.6 uses adaptive thinking; effort controls how deeply it reasons. This is a bounded ceiling, not a guarantee that each turn consumes the full budget.
-
-The hosted Claude model is not downloaded to the Mac, so it does not add gigabytes to the local model budget. It does use paid API calls, and when selected, screen images and task context are sent to Anthropic. Higher reasoning effort can increase cost. Do not use this option when you need strict local-only operation; local-only mode refuses hosted planners instead of silently switching.
+ALFRED's local model provides useful reasoning and computer vision, but it does not become Claude Opus/Sonnet 5.6 just because the agent wrapper is better. The brain improves reliability with bounded context, tool contracts, fresh screen observations, safety checks, and verification. No paid API key is needed for this local profile.
 
 ## Sources
 
