@@ -51,7 +51,15 @@ class HologramStaticTests(unittest.TestCase):
                 self.assertNotIn(word, text, f"network symbol {word} in {name}")
 
     def test_no_paid_keys_or_telemetry(self):
-        banned = ["OPENAI_API_KEY", "apiKey", "API_KEY", "sk-", "Bearer ", "telemetry", "analytics"]
+        banned = [
+            "OPENAI_API_KEY",
+            "apiKey",
+            "API_KEY",
+            "sk-",
+            "Bearer ",
+            "telemetry",
+            "analytics",
+        ]
         for name in HOLO_FILES:
             text = read(UI / name)
             for word in banned:
@@ -80,7 +88,8 @@ class HologramStaticTests(unittest.TestCase):
             "buildLamp",
             "buildStand",
         ]
-        other = "\n".join(read(UI / name) for name in HOLO_FILES if name.startswith("HoloEngine"))
+        others = [name for name in HOLO_FILES if name.startswith("HoloEngine")]
+        other = "\n".join(read(UI / name) for name in others)
         for builder in builders:
             self.assertIn(f"static func {builder}(", other, f"missing {builder}")
             self.assertIn(f"{builder}(spec", engine, f"make() does not call {builder}")
@@ -137,7 +146,7 @@ class HologramStaticTests(unittest.TestCase):
             self.assertIn(token, session, f"session missing {token}")
         self.assertGreaterEqual(session.count("HoloController.shared.handleRequest("), 3)
         self.assertEqual(session.count("HoloController.shared.dismiss()"), 1)
-        self.assertIn("if t.role == \"user\"", session)
+        self.assertIn('if t.role == "user"', session)
 
     def test_existing_overlay_and_confirmation_untouched(self):
         session = read(SESSION)
@@ -153,7 +162,13 @@ class HologramStaticTests(unittest.TestCase):
         for token in ["TimelineView(", "Canvas {", "HoloTimeline.frame(", "HoloProjection.project(", "calloutsVisible"]:
             self.assertIn(token, view, f"view missing {token}")
         hud = read(UI / "HoloHud.swift")
-        for token in ["BLUEPRINT SPEC", "OFFLINE BLUEPRINT", "AUTO-CLOSE", "REDUCE MOTION", "ESC × 2  OR  STOP  TO DISMISS"]:
+        for token in [
+            "BLUEPRINT SPEC",
+            "OFFLINE BLUEPRINT",
+            "AUTO-CLOSE",
+            "REDUCE MOTION",
+            "ESC × 2  OR  STOP  TO DISMISS",
+        ]:
             self.assertIn(token, hud, f"hud missing {token}")
 
     def test_docs_cover_offline_and_mcp(self):
@@ -163,7 +178,17 @@ class HologramStaticTests(unittest.TestCase):
 
     def test_swift_tests_cover_key_behaviors(self):
         tests = read(TESTS)
-        for token in ["@Suite(", "@Test(", "HoloIntent.isDesignRequest", "dimensionSpec", "HoloEngine.make(", "HoloTimeline.frame(", "HoloProjection.project(", "Reduce Motion", "HoloShape.box("]:
+        for token in [
+            "@Suite(",
+            "@Test(",
+            "HoloIntent.isDesignRequest",
+            "dimensionSpec",
+            "HoloEngine.make(",
+            "HoloTimeline.frame(",
+            "HoloProjection.project(",
+            "Reduce Motion",
+            "HoloShape.box(",
+        ]:
             self.assertIn(token, tests, f"Swift tests missing {token}")
 
 
