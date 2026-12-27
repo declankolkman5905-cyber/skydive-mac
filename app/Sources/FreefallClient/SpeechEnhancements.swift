@@ -48,32 +48,8 @@ enum BritishButlerVoice {
             && !eligible.contains { $0.quality != .standard }
     }
 
-    static func preferredVoice() -> AVSpeechSynthesisVoice? {
-        let installed = AVSpeechSynthesisVoice.speechVoices()
-        let candidates = installed.map { voice -> ButlerVoiceCandidate in
-            let quality: ButlerVoiceQuality
-            switch voice.quality {
-            case .premium: quality = .premium
-            case .enhanced: quality = .enhanced
-            default: quality = .standard
-            }
-            return ButlerVoiceCandidate(
-                identifier: voice.identifier,
-                name: voice.name,
-                language: voice.language,
-                quality: quality,
-                isMale: voice.gender == .male,
-                isNovelty: voice.voiceTraits.contains(.isNoveltyVoice),
-                isPersonal: voice.voiceTraits.contains(.isPersonalVoice)
-            )
-        }
-        guard let identifier = preferredIdentifier(in: candidates) else { return nil }
-        return AVSpeechSynthesisVoice(identifier: identifier)
-    }
-
-    static var shouldSuggestDownload: Bool {
-        let installed = AVSpeechSynthesisVoice.speechVoices()
-        let candidates = installed.map { voice -> ButlerVoiceCandidate in
+    private static let installedCandidates: [ButlerVoiceCandidate] =
+        AVSpeechSynthesisVoice.speechVoices().map { voice in
             let quality: ButlerVoiceQuality
             switch voice.quality {
             case .premium: quality = .premium
@@ -87,7 +63,14 @@ enum BritishButlerVoice {
                 isPersonal: voice.voiceTraits.contains(.isPersonalVoice)
             )
         }
-        return shouldSuggestDownload(in: candidates)
+
+    static func preferredVoice() -> AVSpeechSynthesisVoice? {
+        guard let identifier = preferredIdentifier(in: installedCandidates) else { return nil }
+        return AVSpeechSynthesisVoice(identifier: identifier)
+    }
+
+    static var shouldSuggestDownload: Bool {
+        shouldSuggestDownload(in: installedCandidates)
     }
 }
 
