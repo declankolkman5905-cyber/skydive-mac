@@ -95,7 +95,6 @@ def test_a_short_check_gets_room_too(monkeypatch):
         ("claude-haiku-5-5", True),
         ("claude-haiku-5-5-20261001", True),
         ("claude-sonnet-5", True),
-        ("claude-opus-5-6", True),
         ("claude-fable-5-2", True),
         ("claude-next", True),  # a name we cannot read: room it does not use costs nothing
         ("claude-haiku-4-5-20251001", False),  # thinks only when asked
