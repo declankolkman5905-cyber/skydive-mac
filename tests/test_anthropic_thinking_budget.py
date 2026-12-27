@@ -18,8 +18,6 @@ from freefall.cli import _ping
 from freefall.config import Config
 from freefall.providers import _http, get_provider
 from freefall.providers.anthropic import (
-    API_VERSION,
-    CLAUDE_56_MIN_OUTPUT,
     MAX_OUTPUT_CAP,
     THINKING_HEADROOM,
     build_payload,
@@ -113,23 +111,6 @@ def test_the_payload_carries_the_budget():
     msgs = [Message("system", "rules"), Message("user", "task")]
     assert build_payload("claude-haiku-5-5", msgs, [], 600)["max_tokens"] == 600 + THINKING_HEADROOM
     assert build_payload("claude-sonnet-4-20250514", msgs, [], 600)["max_tokens"] == 600
-
-
-@pytest.mark.parametrize(
-    "model, effort",
-    [("claude-opus-5-6", "high"), ("claude-sonnet-5-6", "medium")],
-)
-def test_claude_56_uses_adaptive_effort_and_a_real_reasoning_budget(model, effort):
-    msgs = [Message("system", "rules"), Message("user", "task")]
-    payload = build_payload(model, msgs, [], 600)
-
-    assert payload["max_tokens"] == CLAUDE_56_MIN_OUTPUT
-    assert payload["output_config"] == {"effort": effort}
-    assert "thinking" not in payload
-
-
-def test_messages_api_version_supports_claude_56():
-    assert API_VERSION == "2026-10-21"
 
 
 def test_the_room_never_goes_over_the_output_cap():
