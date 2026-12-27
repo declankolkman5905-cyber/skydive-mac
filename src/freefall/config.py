@@ -280,9 +280,9 @@ class Config:
     codex_bin: str = ""
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
-    # Ollama: thinking is off by default so thinking models
-    # answer with command lines fast. [ollama] think = true keeps it on for
-    # every model; think = ["qwen3-vl:8b"] keeps it on for those models only.
+    # Ollama: thinking is off by default for most models. Qwen3.5's native
+    # reasoning stays on unless [ollama] think explicitly overrides it.
+    # [ollama] think = true enables it for all models; a list scopes it.
     ollama: dict[str, Any] = field(default_factory=dict)
     # OpenAI-compatible servers (openai-compatible, lmstudio, vllm, and
     # ollama with thinking kept on): sent as `reasoning_effort` when set, e.g.
