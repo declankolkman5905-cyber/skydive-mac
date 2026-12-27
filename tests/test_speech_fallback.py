@@ -223,15 +223,6 @@ def test_a_bad_spoken_flag_is_refused(data):
         _receive(data)
 
 
-
-def test_groq_http_errors_use_the_existing_downloaded_local_fallback(monkeypatch):
-    asked = _route(monkeypatch, _Raises(RuntimeError("STT HTTP 503: unavailable")), _Says("open safari"))
-    said, events = _started(monkeypatch, Config(stt="groq:whisper-large-v3-turbo"))
-    assert said == ["open safari"] and events == []
-    assert asked == ["groq:whisper-large-v3-turbo", "parakeet:v3"]
-
-
-
 def test_groq_http_errors_use_the_existing_downloaded_local_fallback(monkeypatch):
     asked = _route(monkeypatch, _Raises(RuntimeError("STT HTTP 503: unavailable")), _Says("open safari"))
     said, events = _started(monkeypatch, Config(stt="groq:whisper-large-v3-turbo"))
