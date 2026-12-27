@@ -139,7 +139,7 @@ public final class OpenAISpeech: SpeechEngine {
     let key: String
     let voice: String
     let speed: Double
-    let instructions: String
+    let requestInstructions: String
     let sink: PCMSink
     let fetch: Fetch
     let fallback: SpeechEngine?
@@ -160,7 +160,7 @@ public final class OpenAISpeech: SpeechEngine {
                 fallback: SpeechEngine? = nil, fetch: @escaping Fetch = OpenAISpeech.urlSessionFetch) {
         self.key = key
         self.voice = voice
-        self.instructions = instructions
+        self.requestInstructions = instructions
         // 0.5 -> 1x; 0 -> 0.5x; 1 -> 2x (the API takes 0.25...4).
         self.speed = pow(2, (min(1, max(0, rate)) - 0.5) * 2)
         self.sink = sink
@@ -176,7 +176,7 @@ public final class OpenAISpeech: SpeechEngine {
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["model": Self.model, "input": SpokenText.clean(text), "voice": voice,
                                    "response_format": "pcm", "speed": (speed * 100).rounded() / 100,
-                                   "instructions": instructions]
+                                   "instructions": requestInstructions]
         r.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return r
     }
