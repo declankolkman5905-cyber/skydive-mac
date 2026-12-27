@@ -155,7 +155,9 @@ def keep_local_only(cfg: Config) -> list[str]:
 
     notes: list[str] = []
     if not is_local("decider", cfg.decider, cfg):
-        notes.append(f"local-only mode replaced the remote safety checker {cfg.decider} with the offline 'local' checker")
+        notes.append(
+            f"local-only mode replaced the remote safety checker {cfg.decider} with the offline 'local' checker"
+        )
         cfg.decider = "local"
     if not stt_is_local(cfg.stt, cfg):
         notes.append(f"local-only mode disabled remote speech-to-text {cfg.stt}; push to talk stays off")
@@ -224,9 +226,7 @@ def check(kind: str, spec: object, cfg: Config) -> str:
         raise ValueError(f"invalid {kind}")
     spec = spec.strip()
     if getattr(cfg, "local_only", False) and not is_local(kind, spec, cfg):
-        raise ValueError(
-            f"{kind} {spec!r} is refused: local-only mode permits only backends that stay on this Mac"
-        )
+        raise ValueError(f"{kind} {spec!r} is refused: local-only mode permits only backends that stay on this Mac")
     allowed = [s for s in configured(kind, cfg) if isinstance(s, str) and s.strip()]
     if any(_same(spec, a) for a in allowed) or is_local(kind, spec, cfg):
         return spec
