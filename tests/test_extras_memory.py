@@ -50,7 +50,6 @@ def test_collect_documents_reads_text_files_only(tmp_path):
     assert memory.collect_documents(tmp_path / "missing") == []
 
 
-
 def test_collect_obsidian_reads_only_visible_markdown_notes(tmp_path):
     vault = tmp_path / "Declan Vault"
     (vault / "Projects").mkdir(parents=True)
