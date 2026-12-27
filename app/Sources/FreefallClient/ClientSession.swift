@@ -180,8 +180,13 @@ public final class ClientSession {
     /// held, or Live on). The app owns the microphone, so it answers; nil
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
-    /// Live audio output. Kept replaceable so tests can verify exact-once playback.
-    public var voice: PCMSink = VoicePlayer()
+    /// Live audio output stays lazy in production; tests may inject a recording sink.
+    private var voiceOverride: PCMSink?
+    lazy var defaultVoice = VoicePlayer()
+    var voice: PCMSink {
+        get { voiceOverride ?? defaultVoice }
+        set { voiceOverride = newValue }
+    }
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
