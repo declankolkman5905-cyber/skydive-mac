@@ -350,8 +350,15 @@ class Config:
         return (env or self.base_urls.get(vendor) or "").rstrip("/")
 
     def ollama_think(self, model: str) -> bool:
-        """True when config keeps Ollama thinking on for `model`."""
-        think = self.ollama.get("think", False)
+        """Whether Ollama reasoning is enabled for this model.
+
+        Qwen3.5 is a reasoning-first model and thinks by default. Other Ollama
+        models keep the historical fast/no-thinking default unless configured.
+        An explicit `think` setting always wins.
+        """
+        think = self.ollama.get("think")
+        if think is None:
+            return model.lower().startswith("qwen3.5")
         if isinstance(think, list):
             return model in think
         return think is True
