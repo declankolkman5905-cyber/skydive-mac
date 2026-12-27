@@ -104,8 +104,8 @@ def test_owner_cannot_start_cloud_live_in_local_only_mode():
 def test_working_directory_config_cannot_turn_local_only_off(isolated_config, monkeypatch):
     user_config = isolated_config / "user.toml"
     working_config = isolated_config / "freefall.toml"
-    user_config.write_text(f'local_only = true\\nprovider = "{LOCAL_PLANNER}"\\n')
-    working_config.write_text("local_only = false\\n")
+    user_config.write_text(f'local_only = true\nprovider = "{LOCAL_PLANNER}"\n')
+    working_config.write_text("local_only = false\n")
     monkeypatch.setattr(config_mod, "CONFIG_PATHS", [user_config, config_mod.CWD_CONFIG])
 
     cfg = load_config()
