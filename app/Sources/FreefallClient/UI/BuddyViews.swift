@@ -1,24 +1,41 @@
 import AppKit
 import SwiftUI
 
-/// The Drop: a circle (r 9, centre 16,16 in a 28 pt box) with a tangent point
-/// at (3, 3), which is the hotspot.
-public struct DropShape: Shape {
+/// Rounded penguin silhouette for the 28 pt companion badge.
+/// The wings sit behind the body and keep the shape readable at small sizes.
+public struct PenguinShape: Shape {
     public init() {}
+
     public func path(in rect: CGRect) -> Path {
-        let k = rect.width / 28
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+        let sx = rect.width / 28
+        let sy = rect.height / 28
+        func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+            CGRect(x: rect.minX + x * sx, y: rect.minY + y * sy, width: w * sx, height: h * sy)
+        }
+
         var path = Path()
-        path.move(to: p(3, 3))
-        path.addLine(to: p(18.43, 7.34))
-        let c = p(16, 16)
-        let a0 = atan2(7.34 - 16, 18.43 - 16)
-        let a1 = atan2(18.43 - 16, 7.34 - 16)
-        path.addArc(center: c, radius: 9 * k, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
+        path.addEllipse(in: box(1.8, 11.8, 7.4, 11.2))
+        path.addEllipse(in: box(18.8, 11.8, 7.4, 11.2))
+        path.addEllipse(in: box(3.2, 1.2, 21.6, 24.8))
+        return path
+    }
+}
+
+/// Small triangular beak, kept separate so the face remains crisp.
+struct PenguinBeakShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.closeSubpath()
         return path
     }
 }
+
+/// Source compatibility for clients that still refer to the old public shape.
+@available(*, deprecated, renamed: "PenguinShape")
+public typealias DropShape = PenguinShape
 
 /// Inner glyph: pause bars, check or "!".
 struct BuddyGlyph: View {
@@ -39,8 +56,9 @@ struct BuddyGlyph: View {
                 EmptyView()
             }
         }
-        .foregroundStyle(.white)
-        .position(x: 16, y: 16)
+        // State glyphs sit on the penguin's pale belly, so use a dark ink.
+        .foregroundStyle(Theme.Palette.stratos)
+        .position(x: 14, y: 17)
         .transition(.scale.combined(with: .opacity))
     }
 }
@@ -98,18 +116,57 @@ public struct BuddyView: View {
                     .opacity(0.5 * (1 - b / 0.6))
                     .position(x: 16, y: 16)
             }
-            // Two stacked fills so state colour crossfades instead of interpolating gradients.
-            DropShape().fill(Theme.Gradient.body(for: .idle, accent: accent)).opacity(state.usesCanopy ? 1 : 0)
-            DropShape().fill(Theme.Gradient.body(for: state, accent: accent)).opacity(state.usesCanopy ? 0 : 1)
+            // A small, original penguin: charcoal body, pale face, bright beak and feet.
+            // The listening halo and state glow above remain the existing status language.
+            Capsule().fill(Color(red: 0.96, green: 0.52, blue: 0.15))
+                .frame(width: 7, height: 3.2)
+                .rotationEffect(.degrees(-14))
+                .position(x: 9.5, y: 26.2)
+            Capsule().fill(Color(red: 0.96, green: 0.52, blue: 0.15))
+                .frame(width: 7, height: 3.2)
+                .rotationEffect(.degrees(14))
+                .position(x: 18.5, y: 26.2)
+            PenguinShape().fill(
+                LinearGradient(
+                    colors: [Color(red: 0.13, green: 0.20, blue: 0.28), Color(red: 0.035, green: 0.07, blue: 0.12)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            Ellipse().fill(.white.opacity(0.12))
+                .frame(width: 7, height: 4)
+                .rotationEffect(.degrees(-35))
+                .position(x: 8.2, y: 5.1)
+            Ellipse().fill(Color(red: 0.97, green: 0.97, blue: 0.92))
+                .frame(width: 15.8, height: 17.8)
+                .position(x: 14, y: 16.5)
+            // Tiny, friendly eyes with pinprick highlights.
+            Circle().fill(Color(red: 0.025, green: 0.045, blue: 0.07))
+                .frame(width: 2.4, height: 2.8)
+                .position(x: 10.8, y: 8.9)
+            Circle().fill(Color(red: 0.025, green: 0.045, blue: 0.07))
+                .frame(width: 2.4, height: 2.8)
+                .position(x: 17.2, y: 8.9)
+            Circle().fill(.white.opacity(0.95))
+                .frame(width: 0.8, height: 0.8)
+                .position(x: 10.4, y: 8.4)
+            Circle().fill(.white.opacity(0.95))
+                .frame(width: 0.8, height: 0.8)
+                .position(x: 16.8, y: 8.4)
+            PenguinBeakShape().fill(Color(red: 1.0, green: 0.59, blue: 0.16))
+                .frame(width: 4.2, height: 3.0)
+                .position(x: 14, y: 11.1)
             if state == .thinking {
-                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
+                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(PenguinShape())
             }
-            Ellipse().fill(.white.opacity(0.35)).frame(width: 9, height: 6)
-                .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
             if Theme.Accessibility.increaseContrast {
-                DropShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
+                PenguinShape().stroke(Theme.Palette.ink, lineWidth: 2.0)
+                Ellipse().stroke(Theme.Palette.ink.opacity(0.55), lineWidth: 0.65)
+                    .frame(width: 15.8, height: 17.8)
+                    .position(x: 14, y: 16.5)
+            } else {
+                PenguinShape().stroke(.white.opacity(0.66), lineWidth: 1.0)
             }
-            DropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
             BuddyGlyph(state: state)
         }
         .frame(width: 28, height: 28)
