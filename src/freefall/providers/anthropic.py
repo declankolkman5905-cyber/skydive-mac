@@ -8,7 +8,7 @@ from typing import AsyncIterator, Sequence
 from ._http import sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 
-API_VERSION = "2023-06-01"
+API_VERSION = "2026-10-21"
 
 # Claude counts thinking against max_tokens, and Claude 5 models think unless
 # told not to (some of them cannot turn it off at all). At the planner's 600
