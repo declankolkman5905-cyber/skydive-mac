@@ -37,7 +37,7 @@ from typing import Callable
 
 CHATGPT_SPEC = "chatgpt:default"
 DEMO_SPEC = "fake:demo"
-LOCAL_DEFAULT = "qwen3-vl:4b-instruct"
+LOCAL_DEFAULT = "qwen3-vl:2b-instruct"
 
 # Each provider's model when the benchmark has no pick for it, in the app's
 # Settings order (BrainLaunch.providers). Kept in step with the app.
