@@ -39,7 +39,7 @@ RECALL_CHARS = 240
 
 @dataclass(frozen=True)
 class Document:
-    source: str  # documents | notes | mail | safari | obsidian
+    source: str  # documents | notes | mail | safari
     title: str
     text: str
 
@@ -265,69 +265,8 @@ def collect_safari(bookmarks: str | Path | None = None, cloud_tabs: str | Path |
     return docs
 
 
-def collect_obsidian(vault: str | Path | None) -> list[Document]:
-    """Read Markdown notes from one explicitly selected Obsidian vault.
-
-    The vault stays local. Only Markdown files are indexed; app settings,
-    hidden directories, attachments and symlinks are skipped. A missing or
-    unreadable vault contributes no documents.
-    """
-    if vault is None:
-        return []
-    base = Path(vault).expanduser()
-    try:
-        if base.is_symlink() or not base.is_dir():
-            return []
-        base = base.resolve()
-    except OSError:
-        return []
-
-    excluded = {".obsidian", ".trash", ".git", "node_modules"}
-    docs: list[Document] = []
-    # os.walk does not follow symlinked directories by default; prune hidden
-    # and app-owned folders before descending into them.
-    for current, directories, filenames in os.walk(base, followlinks=False):
-        current_path = Path(current)
-        directories[:] = [
-            name
-            for name in sorted(directories, key=str.casefold)
-            if not name.startswith(".") and name.casefold() not in excluded and not (current_path / name).is_symlink()
-        ]
-        for name in sorted(filenames, key=str.casefold):
-            if len(docs) >= MAX_FILES:
-                return docs
-            path = current_path / name
-            try:
-                if (
-                    path.is_symlink()
-                    or path.name.startswith(".")
-                    or path.suffix.casefold() != ".md"
-                    or path.stat().st_size > MAX_FILE_BYTES
-                ):
-                    continue
-                relative = path.relative_to(base)
-                content = path.read_text(encoding="utf-8", errors="ignore")
-            except (OSError, ValueError):
-                continue
-            if not content.strip():
-                continue
-            title = path.stem
-            for line in content.splitlines():
-                heading = line.strip()
-                if heading.startswith("#") and heading.lstrip("#").strip():
-                    title = heading.lstrip("#").strip()[:200]
-                    break
-            # Relative paths are useful when ALFRED cites or recalls a note, but
-            # absolute home-directory paths are deliberately not stored in memory.
-            docs.append(Document("obsidian", title, f"Vault note: {relative.as_posix()}\n\n{content}"))
-
-    return docs
-
-
 def collect(
-    include: tuple[str, ...] = ("documents", "notes", "mail", "safari"),
-    docs_root: str | Path | None = None,
-    obsidian_vault: str | Path | None = None,
+    include: tuple[str, ...] = ("documents", "notes", "mail", "safari"), docs_root: str | Path | None = None
 ) -> list[Document]:
     """Gather documents from the named sources; unreadable sources are skipped."""
     out: list[Document] = []
@@ -339,8 +278,6 @@ def collect(
         out += collect_mail()
     if "safari" in include:
         out += collect_safari()
-    if "obsidian" in include:
-        out += collect_obsidian(obsidian_vault)
     return out
 
 
