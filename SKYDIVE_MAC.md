@@ -89,6 +89,16 @@ ollama pull qwen3.5:2b-q4_K_M
 
 Qwen3.5 thinking is enabled by default in the brain for this model. The planner understands its `<think>...</think>` reasoning blocks and only executes commands from the final answer, not draft actions in the thinking. Other Ollama models keep the existing fast default unless the user opts in to thinking.
 
+For the Neo's 8 GB unified memory, keep Ollama at **4K context and one request at a time**, and turn its cloud features off. In Terminal, run these once, then quit and reopen Ollama:
+
+```bash
+launchctl setenv OLLAMA_CONTEXT_LENGTH 4096
+launchctl setenv OLLAMA_NUM_PARALLEL 1
+launchctl setenv OLLAMA_NO_CLOUD 1
+```
+
+Ollama already defaults to 4K on low-memory GPUs, but this pins the setting. ALFRED itself also starts with strict local-only routing: its planner, safety checker, speech and screen grounding do not silently call a paid service. These settings do not stop you from manually running the one `ollama pull` command above.
+
 The Neo has 8 GB of unified memory, so a 2B model is a more comfortable fit. Ollama's small-memory default context is deliberately conservative; long-context work will be more limited than on a machine with more RAM. Keep only one main model loaded, leave optional Llama and embedding downloads off, and remove replaced weights rather than collecting models. The brain's total model-download budget is strictly **under 15 GB**; this is a ceiling, not a target. The model file size is not the same as its full runtime memory use.
 
 ALFRED's local model provides useful reasoning and computer vision, but it does not become Claude Opus/Sonnet 5.6 just because the agent wrapper is better. The brain improves reliability with bounded context, tool contracts, fresh screen observations, safety checks, and verification. No paid API key is needed for this local profile.
