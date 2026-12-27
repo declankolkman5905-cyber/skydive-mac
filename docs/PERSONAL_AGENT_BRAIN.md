@@ -81,14 +81,14 @@ Keep distinct memory types:
 - Working memory: current task and recent turns.
 - Personal preferences: only what the owner deliberately saves.
 - App memory: instructions/preferences for one application.
-- Knowledge memory: indexed documents and Obsidian notes.
+- Knowledge memory: indexed local documents and macOS sources the owner selects.
 - Procedural memory: reviewed routines and successful recovery patterns.
 
 Memory results are hints, not commands. They are labelled untrusted data in the prompt and never override the user's current request or safety rules. Retrieval should favour relevance, recency and source quality; stale coordinates and element IDs are never reused as truth.
 
 ### 5. Research and grounded answers
 
-A research request should become a sequence: formulate query, search, open promising sources, extract relevant passages, compare sources, verify dates and claims, then write a cited result. Local files and Obsidian provide private knowledge. A keyless web-search path can add public sources when the user asks for current research.
+A research request should become a sequence: formulate query, search, open promising sources, extract relevant passages, compare sources, verify dates and claims, then write a cited result. Local files and the Mac's built-in apps provide private knowledge. A keyless web-search path can add public sources when the user asks for current research.
 
 Network use is distinct from model cost: a keyless search endpoint can still send the query to a third party. Local-only mode must say when current web verification is unavailable rather than pretending it searched.
 
@@ -102,25 +102,18 @@ Completion means evidence, not the model saying `done`. For unknown acknowledgem
 
 The existing routines and workflows should grow into versioned, inspectable skills with preconditions, allowed actions, observations and stop conditions. A saved skill is a reusable suggestion, not blanket permission. Re-ground it against the current app state every time.
 
-## Obsidian's role
+## Local knowledge and memory
 
-Obsidian is a strong fit for the knowledge-memory layer, not a replacement for a reasoning model. Its vault is a folder of Markdown files on the Mac, so the brain can read it without a cloud account or a third-party plugin. Obsidian's official documentation describes the vault this way and says the files can be edited by other applications. See [How Obsidian stores data](https://obsidian.md/help/data-storage).
+No separate note-taking application is required. The repository already has a local memory index for selected sources on the Mac: Documents text files, Apple Notes, Mail messages and Safari bookmarks/tabs. It uses Ollama on the local machine for embeddings and stores the index under `~/.freefall/memory-index.json`.
 
-This branch adds an **opt-in, read-only** Obsidian source to the existing memory index. Choose the vault folder explicitly; ALFRED indexes Markdown notes only, skips hidden/app metadata folders, the trash, attachments and symlinks, and uses Ollama on loopback for embeddings. The existing `memory_hints` switch still controls whether snippets enter planner context. They remain labelled as untrusted data.
-
-The next Obsidian steps could be:
-- Search a note and show its relative vault path and a short excerpt.
-- Open that note in Obsidian using its official URI scheme.
-- Draft a new note or append to an existing one only after the owner reviews the proposed change.
-
-Do not give the model unrestricted write access to the vault. Obsidian community plugins are optional third-party code; the initial integration needs none.
+Indexing is explicit rather than automatic. Planner recall is separately opt-in through `memory_hints`; it adds only a few short, labelled excerpts to task context. Those excerpts stay on the Mac with a local planner, but are sent to the configured provider when a hosted planner is selected.
 
 ## Roadmap
 
-1. **Groundwork (this branch):** map the complete system, preserve the prior Pilot Brain Lite work, add a safe opt-in Obsidian knowledge source, and document the full architecture.
+1. **Groundwork (this branch):** map the complete system, preserve the prior Pilot Brain Lite work, and document the full architecture.
 2. **Free/local profile:** an explicit local-only mode covering planner, decider, speech, live mode, embeddings and every fallback. Test that no remote request is possible.
 3. **Long-task planning:** durable subtask plans layered over the existing task store and `Brain.run`.
-4. **Unified retrieval:** combine Obsidian, files, app notes, user-approved memories, task history and routines with provenance and recency.
+4. **Unified retrieval:** combine local files, app notes, user-approved memories, task history and routines with provenance and recency.
 5. **Research tools:** deliberately port/review the keyless web-search branch and add source opening, date checks and citations.
 6. **Skill system:** make routines inspectable, versioned and easy to disable/delete; keep current approval rules.
 7. **Evaluation:** benchmark representative Mac tasks across model profiles. Report success rate, safety failures, median/p95 latency, memory use and model disk size.
