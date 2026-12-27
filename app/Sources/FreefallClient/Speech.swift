@@ -29,17 +29,18 @@ public struct SpeechSettings: Equatable, Sendable {
     /// On-device: an AVSpeechSynthesisVoice identifier (nil = the system
     /// voice for the user's language). Cloud: an OpenAI voice name.
     public var voice: String?
-    /// 0...1, 0.5 is normal speed.
-    public var rate: Double = 0.5
+    /// 0...1; default is just brisker than normal without sounding hurried.
+    public var rate: Double = 0.54
 
-    public init(enabled: Bool = false, engine: Engine = .system, voice: String? = nil, rate: Double = 0.5) {
+    public init(enabled: Bool = false, engine: Engine = .system, voice: String? = nil, rate: Double = 0.54) {
         self.enabled = enabled
         self.engine = engine
         self.voice = voice
         self.rate = rate
     }
 
-    public static let cloudVoices = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
+    public static let defaultCloudVoice = "onyx"
+    public static let cloudVoices = ["alloy", "ash", "ballad", "coral", "echo", "fable", "marin", "nova", "onyx", "sage", "shimmer", "verse", "cedar"]
 }
 
 public enum Speech {
@@ -49,7 +50,7 @@ public enum Speech {
         guard s.enabled else { return nil }
         let local = SystemSpeech(voice: s.engine == .system ? s.voice : nil, rate: s.rate)
         if s.engine == .openai, let key = openAIKey()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
-            let voice = s.voice.flatMap { SpeechSettings.cloudVoices.contains($0) ? $0 : nil } ?? "alloy"
+            let voice = s.voice.flatMap { SpeechSettings.cloudVoices.contains($0) ? $0 : nil } ?? SpeechSettings.defaultCloudVoice
             return OpenAISpeech(key: key, voice: voice, rate: s.rate, fallback: local)
         }
         return local
@@ -64,8 +65,8 @@ public final class SystemSpeech: SpeechEngine {
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
 
-    public init(voice: String? = nil, rate: Double = 0.5) {
-        self.voice = voice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
+    public init(voice: String? = nil, rate: Double = 0.54) {
+        self.voice = voice.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? BritishButlerVoice.preferredVoice()
         // AVSpeechUtterance's own scale: 0...1, default 0.5.
         let lo = Double(AVSpeechUtteranceMinimumSpeechRate), hi = Double(AVSpeechUtteranceMaximumSpeechRate)
         self.rate = Float(lo + (hi - lo) * min(1, max(0, rate)))
@@ -73,11 +74,13 @@ public final class SystemSpeech: SpeechEngine {
 
     /// The utterance `speak` plays for a line; nil for a blank one.
     public func utterance(_ text: String) -> AVSpeechUtterance? {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = SpokenText.clean(text)
         guard !t.isEmpty else { return nil }
         let u = AVSpeechUtterance(string: t)
         u.voice = voice
         u.rate = rate
+        u.preUtteranceDelay = 0
+        u.postUtteranceDelay = 0.08
         return u
     }
 
@@ -110,6 +113,8 @@ public final class OpenAISpeech: SpeechEngine {
     public let name = "openai"
     public static let endpoint = URL(string: "https://api.openai.com/v1/audio/speech")!
     public static let model = "gpt-4o-mini-tts"
+    /// Supported by gpt-4o-mini-tts; legacy tts-1 models ignore this field.
+    public static let instructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Do not add words, stage directions, or dramatic pauses."
     /// 100 ms of PCM16 at 24 kHz: the first chunk played, and each after it.
     static let chunkBytes = 4_800
 
@@ -134,7 +139,7 @@ public final class OpenAISpeech: SpeechEngine {
     private var worker: Task<Void, Never>?
     private var generation = 0
 
-    public init(key: String, voice: String = "alloy", rate: Double = 0.5, sink: PCMSink = VoicePlayer(),
+    public init(key: String, voice: String = SpeechSettings.defaultCloudVoice, rate: Double = 0.54, sink: PCMSink = VoicePlayer(),
                 fallback: SpeechEngine? = nil, fetch: @escaping Fetch = OpenAISpeech.urlSessionFetch) {
         self.key = key
         self.voice = voice
@@ -151,14 +156,15 @@ public final class OpenAISpeech: SpeechEngine {
         r.timeoutInterval = 20
         r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = ["model": Self.model, "input": text, "voice": voice, "response_format": "pcm",
-                                   "speed": (speed * 100).rounded() / 100]
+        let body: [String: Any] = ["model": Self.model, "input": SpokenText.clean(text), "voice": voice,
+                                   "response_format": "pcm", "speed": (speed * 100).rounded() / 100,
+                                   "instructions": Self.instructions]
         r.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return r
     }
 
     public func speak(_ text: String) {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = SpokenText.clean(text)
         guard !t.isEmpty else { return }
         lock.lock()
         queue.append(String(t.prefix(4_000)))
