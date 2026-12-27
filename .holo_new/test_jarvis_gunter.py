@@ -12,16 +12,16 @@ GUNTER = UI / "HoloGunter.swift"
 GUNTER_VIEW = UI / "HoloGunterDriveView.swift"
 SWIFT_TESTS = ROOT / "app" / "Tests" / "FreefallClientTests" / "HoloGunterTests.swift"
 DOCS = ROOT / "docs" / "JARVIS_HOLOGRAM.md"
+OLD_WORDS = ["gre" + "mlin", "giz" + "mo", "mog" + "wai"]
 OLD_SCENE_FILES = [
-    "Holo" + "Gremlin.swift",
-    "Holo" + "GremlinDriveView.swift",
+    "Holo" + OLD_WORDS[0].capitalize() + ".swift",
+    "Holo" + OLD_WORDS[0].capitalize() + "DriveView.swift",
 ]
 OLD_TEST_FILES = [
-    "test_jarvis_" + "gremlin.py",
-    "test_jarvis_" + "gremlin_upgrade.py",
-    "test_jarvis_mini_" + "gremlin.py",
+    "test_jarvis_" + OLD_WORDS[0] + ".py",
+    "test_jarvis_" + OLD_WORDS[0] + "_upgrade.py",
+    "test_jarvis_mini_" + OLD_WORDS[0] + ".py",
 ]
-OLD_WORDS = ["gre" + "mlin", "giz" + "mo", "mog" + "wai"]
 NEW_SWIFT = [GUNTER, GUNTER_VIEW, SWIFT_TESTS]
 
 
@@ -146,7 +146,7 @@ class GunterDriveTests(unittest.TestCase):
             "Theme.Motion.reduce",
         ]:
             self.assertIn(token, hud, f"HUD missing {token}")
-        self.assertNotIn("Mini" + "Gremlin", hud, "old badge name in HUD")
+        self.assertNotIn("Mini" + OLD_WORDS[0].capitalize(), hud, "old badge name in HUD")
         banned = ["http://", "https://", "URLSession", "apiKey", "API_KEY", "analytics", "Telemetry"]
         for token in banned:
             self.assertNotIn(token, hud, f"{token} in HoloHud.swift")
