@@ -68,3 +68,7 @@ The gremlin drive scene now shows more parts and more motion:
 - New trigger words: chase, flee, zoom, weave, dash, shopping cart, getaway and runaway. "mogwai" alone opens the scene.
 - Reduce Motion still shows a still frame with no scrolling, no streaks and no flicker.
 - Everything stays offline, free and local. No network, no api keys and no cost.
+
+## Mini Gremlin badge
+
+A small gremlin badge sits in the HUD corner of every hologram. It reacts to the state of the build: it shows ON TASK with perked ears, open eyes and tiny sparks while the hologram scans or assembles, and it shows IDLE with resting ears and a slow blink when the blueprint is ready. Reduce Motion shows a still badge with no bounce and no blink. The badge is local SwiftUI geometry. It stays offline, needs no api keys and has no cost.

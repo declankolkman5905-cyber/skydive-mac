@@ -101,7 +101,9 @@ struct HoloHud: View {
     }
 
     private var controlsBlock: some View {
-        VStack(alignment: .trailing, spacing: 6) {
+        HStack(alignment: .bottom, spacing: 14) {
+            MiniGremlinBadge(working: frame.stage == .scan || frame.stage == .assemble, time: frame.elapsed)
+            VStack(alignment: .trailing, spacing: 6) {
             Text("ESC × 2  OR  STOP  TO DISMISS")
                 .font(mono)
                 .foregroundStyle(HoloHudPalette.cyan.opacity(0.86))
@@ -115,7 +117,8 @@ struct HoloHud: View {
                     .foregroundStyle(HoloHudPalette.ice.opacity(0.7))
             }
         }
-    }
+            }
+}
 
     private var stageLabel: String {
         switch frame.stage {
@@ -134,6 +137,86 @@ struct HoloHud: View {
     private func countdown(_ remaining: Double) -> String {
         let secs = max(0, Int(remaining.rounded(.up)))
         return String(format: "%02d:%02d", secs / 60, secs % 60)
+    }
+}
+
+private struct MiniGremlinBadge: View {
+    let working: Bool
+    let time: Double
+
+    var body: some View {
+        let reduce = Theme.Motion.reduce
+        let t = reduce ? 0 : time
+        let bob: CGFloat = working && !reduce ? CGFloat(sin(t * 6.0)) * 1.8 : 0
+        let blink = !working && !reduce && sin(t * 1.7) > 0.94
+        VStack(spacing: 3) {
+            Canvas { context, size in
+                draw(context: &context, size: size, blink: blink)
+            }
+            .frame(width: 42, height: 38)
+            .offset(y: -bob)
+            Text(working ? "ON TASK" : "IDLE")
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .foregroundStyle((working ? HoloHudPalette.amber : HoloHudPalette.cyan).opacity(0.9))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func draw(context: inout GraphicsContext, size: CGSize, blink: Bool) {
+        let w = size.width
+        let h = size.height
+        let cx = w * 0.5
+        let cy = h * 0.54
+        let r = min(w, h) * 0.29
+        let lift: CGFloat = working ? 0.30 : 0.0
+
+        var ears = Path()
+        for side in [-1.0, 1.0] {
+            let s = CGFloat(side)
+            ears.move(to: CGPoint(x: cx + s * r * 0.45, y: cy - r * 0.55))
+            ears.addLine(to: CGPoint(x: cx + s * r * (1.7 + lift), y: cy - r * (2.1 + lift)))
+            ears.addLine(to: CGPoint(x: cx + s * r * 0.95, y: cy - r * 0.10))
+            ears.closeSubpath()
+        }
+        context.fill(ears, with: .color(HoloHudPalette.amber.opacity(0.18)))
+        context.stroke(ears, with: .color(HoloHudPalette.amber.opacity(0.92)), lineWidth: 1.2)
+
+        let head = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+        context.fill(head, with: .color(HoloHudPalette.deep.opacity(0.85)))
+        context.stroke(head, with: .color(HoloHudPalette.ice.opacity(0.95)), lineWidth: 1.4)
+
+        for side in [-1.0, 1.0] {
+            let s = CGFloat(side)
+            let ex = cx + s * r * 0.38
+            let ey = cy - r * 0.12
+            if blink {
+                var lid = Path()
+                lid.move(to: CGPoint(x: ex - r * 0.16, y: ey))
+                lid.addLine(to: CGPoint(x: ex + r * 0.16, y: ey))
+                context.stroke(lid, with: .color(HoloHudPalette.ice.opacity(0.9)), lineWidth: 1.1)
+            } else {
+                let eyeR = r * (working ? 0.18 : 0.15)
+                let eye = Path(ellipseIn: CGRect(x: ex - eyeR, y: ey - eyeR, width: eyeR * 2, height: eyeR * 2))
+                context.fill(eye, with: .color(HoloHudPalette.ice.opacity(0.95)))
+            }
+        }
+
+        if working {
+            let mouth = Path(ellipseIn: CGRect(x: cx - r * 0.26, y: cy + r * 0.34, width: r * 0.52, height: r * 0.30))
+            context.fill(mouth, with: .color(HoloHudPalette.amber.opacity(0.85)))
+            var sparks = Path()
+            for side in [-1.0, 1.0] {
+                let s = CGFloat(side)
+                sparks.move(to: CGPoint(x: cx + s * r * 2.15, y: cy - r * 0.95))
+                sparks.addLine(to: CGPoint(x: cx + s * r * 2.55, y: cy - r * 1.35))
+            }
+            context.stroke(sparks, with: .color(HoloHudPalette.amber.opacity(0.9)), lineWidth: 1.2)
+        } else {
+            var mouth = Path()
+            mouth.move(to: CGPoint(x: cx - r * 0.22, y: cy + r * 0.42))
+            mouth.addQuadCurve(to: CGPoint(x: cx + r * 0.22, y: cy + r * 0.42), control: CGPoint(x: cx, y: cy + r * 0.62))
+            context.stroke(mouth, with: .color(HoloHudPalette.cyan.opacity(0.9)), lineWidth: 1.2)
+        }
     }
 }
 
