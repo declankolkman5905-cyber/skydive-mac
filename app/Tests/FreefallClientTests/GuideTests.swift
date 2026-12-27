@@ -193,6 +193,11 @@ final class FakeSink: PCMSink {
         ]
         #expect(BritishButlerVoice.preferredIdentifier(in: candidates) == "daniel-premium")
         #expect(!BritishButlerVoice.shouldSuggestDownload(in: candidates))
+        #expect(BritishButlerVoice.shouldUseBritishButler(for: ""))
+        #expect(BritishButlerVoice.shouldUseBritishButler(for: "en"))
+        #expect(BritishButlerVoice.shouldUseBritishButler(for: "en-GB"))
+        #expect(!BritishButlerVoice.shouldUseBritishButler(for: "fr"))
+        #expect(!BritishButlerVoice.shouldUseBritishButler(for: "zh"))
     }
 
     @Test func standardBritishVoiceShowsDownloadHintOnlyWhenNoUpgradeIsInstalled() {
@@ -352,6 +357,8 @@ final class FakeSink: PCMSink {
         #expect(body["input"] as? String == "Good day. Guide.")
         #expect(body["voice"] as? String == "onyx")
         #expect((body["instructions"] as? String)?.contains("dry wit understated") == true)
+        let french = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai, language: "fr"), openAIKey: { "k" }) as? OpenAISpeech)
+        #expect(french.instructions == OpenAISpeech.multilingualInstructions)
     }
 
     @Test func cloudVoiceStreamsAndStartsOnTheFirstChunk() async throws {
