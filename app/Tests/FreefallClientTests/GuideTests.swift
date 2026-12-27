@@ -208,6 +208,9 @@ final class FakeSink: PCMSink {
         let code = "Before\n" + String(repeating: Character(UnicodeScalar(96)!), count: 3) + "swift\nprint(1)\n" +
             String(repeating: Character(UnicodeScalar(96)!), count: 3) + "\nAfter"
         #expect(SpokenText.clean(code) == "Before After")
+        #expect(SpokenText.clean("Keep this (sighs) and [door opens].") == "Keep this and.")
+        let table = "| Name | Status |\n| --- | --- |\n| Site | Protected |\n| Login | Secure |\n| Backup | Current |\n| Alert | Sent |"
+        #expect(SpokenText.clean(table) == "Name, Status Site, Protected Login, Secure More details are on screen.")
     }
 
     @MainActor @Test func sayLinesAreSpokenInDryRunAndBackgroundWithoutACloudKey() throws {
