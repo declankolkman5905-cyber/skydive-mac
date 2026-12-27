@@ -172,12 +172,18 @@ public final class OpenAISpeech: SpeechEngine {
     }
 
     public func request(for text: String) -> URLRequest {
+        request(forCleanedText: SpokenText.clean(text))
+    }
+
+    /// The queued path has already passed through SpokenText.clean in speak().
+    /// Avoid running the Markdown and URL filters a second time.
+    private func request(forCleanedText text: String) -> URLRequest {
         var r = URLRequest(url: Self.endpoint)
         r.httpMethod = "POST"
         r.timeoutInterval = 20
         r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = ["model": Self.model, "input": SpokenText.clean(text), "voice": voice,
+        let body: [String: Any] = ["model": Self.model, "input": text, "voice": voice,
                                    "response_format": "pcm", "speed": (speed * 100).rounded() / 100,
                                    "instructions": requestInstructions]
         r.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
@@ -259,7 +265,7 @@ public final class OpenAISpeech: SpeechEngine {
             var pending = Data()
             var played = false
             do {
-                for try await bytes in fetch(request(for: text)) {
+                for try await bytes in fetch(request(forCleanedText: text)) {
                     guard current(gen) else { return }
                     pending.append(bytes)
                     while pending.count >= Self.chunkBytes {
