@@ -56,7 +56,7 @@ def test_collect_obsidian_reads_only_visible_markdown_notes(tmp_path):
     (vault / ".obsidian" / "plugins").mkdir(parents=True)
     (vault / ".trash").mkdir()
     (vault / "Projects" / "Website security.md").write_text(
-        "---\\ntags: [security, learning]\\n---\\n# Website security\\nStudy DNS and HTTPS.\\n",
+        "---\ntags: [security, learning]\n---\n# Website security\nStudy DNS and HTTPS.\n",
         encoding="utf-8",
     )
     (vault / "Projects" / "diagram.png").write_bytes(b"not markdown")
@@ -83,7 +83,7 @@ def test_collect_obsidian_reads_only_visible_markdown_notes(tmp_path):
 def test_collect_obsidian_is_opt_in_and_explicit(tmp_path):
     vault = tmp_path / "Vault"
     vault.mkdir()
-    (vault / "note.md").write_text("# Local note\\nPrivate knowledge.", encoding="utf-8")
+    (vault / "note.md").write_text("# Local note\nPrivate knowledge.", encoding="utf-8")
 
     assert memory.collect(include=("obsidian",)) == []
     docs = memory.collect(include=("obsidian",), obsidian_vault=vault)
