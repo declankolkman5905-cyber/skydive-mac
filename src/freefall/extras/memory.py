@@ -39,7 +39,7 @@ RECALL_CHARS = 240
 
 @dataclass(frozen=True)
 class Document:
-    source: str  # documents | notes | mail | safari
+    source: str  # documents | notes | mail | safari | obsidian
     title: str
     text: str
 
@@ -302,6 +302,7 @@ def collect_obsidian(vault: str | Path | None) -> list[Document]:
             try:
                 if (
                     path.is_symlink()
+                    or path.name.startswith(".")
                     or path.suffix.casefold() != ".md"
                     or path.stat().st_size > MAX_FILE_BYTES
                 ):
