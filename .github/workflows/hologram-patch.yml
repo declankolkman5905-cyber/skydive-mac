@@ -1,0 +1,94 @@
+name: hologram-patch
+
+on:
+  push:
+    branches: [feat/freecode-jarvis-extras]
+    paths:
+      - '.github/workflows/hologram-patch.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/freecode-jarvis-extras
+          fetch-depth: 0
+      - name: Apply hologram hooks and model fixups
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          def patch(path, anchor, replacement, label):
+              p = Path(path)
+              s = p.read_text()
+              n = s.count(anchor)
+              if n != 1:
+                  print(f"ERROR {label}: anchor count {n} in {path}")
+                  sys.exit(1)
+              p.write_text(s.replace(anchor, replacement, 1))
+              print(f"patched {label}")
+
+          bp = Path("app/Sources/FreefallClient/UI/HoloBlueprint.swift")
+          s = bp.read_text()
+          if "init(x: Double, y: Double, z: Double)" not in s:
+              if not s.endswith("\n"):
+                  s += "\n"
+              s += "\n// Labeled convenience initializer for hologram builders.\nextension HoloPoint {\n    init(x: Double, y: Double, z: Double) {\n        self.init(x, y, z)\n    }\n}\n"
+              bp.write_text(s)
+              print("patched HoloPoint labeled init")
+          else:
+              print("HoloPoint labeled init already present")
+
+          patch(
+              "app/Sources/FreefallClient/UI/HoloTimeline.swift",
+              "let calloutsVisible = stage == .ready || (stage == .assemble && progress > 0.86)",
+              "let calloutsVisible = stage == .ready || stage == .release || (stage == .assemble && progress > 0.86)",
+              "timeline callouts",
+          )
+
+          cs = Path("app/Sources/FreefallClient/ClientSession.swift")
+          text = cs.read_text()
+          if "HoloController.shared" in text:
+              print("ClientSession hooks already present")
+          else:
+              hooks = [
+                  (
+                      "    public func sendText(_ text: String, replay: Bool = false) {\n        resumeInput()\n        send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil))\n    }",
+                      "    public func sendText(_ text: String, replay: Bool = false) {\n        resumeInput()\n        if !replay { HoloController.shared.handleRequest(text) }\n        send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil))\n    }",
+                      "sendText hook",
+                  ),
+                  (
+                      "        resumeInput()\n        send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))",
+                      "        HoloController.shared.handleRequest(text)\n        resumeInput()\n        send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))",
+                      "finishOnDevice hook",
+                  ),
+                  (
+                      "                if t.role == \"user\" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }",
+                      "                if t.role == \"user\" {\n                    overlay?.model.transcript(t.text)\n                    HoloController.shared.handleRequest(t.text)\n                } else { overlay?.model.say(t.text) }",
+                      "liveTranscript hook",
+                  ),
+                  (
+                      "        if scope == .escape {\n            voice.flush()\n            escapePressed()\n        }",
+                      "        if scope == .escape {\n            voice.flush()\n            escapePressed()\n            HoloController.shared.dismiss()\n        }",
+                      "halt escape hook",
+                  ),
+              ]
+              for anchor, replacement, label in hooks:
+                  patch("app/Sources/FreefallClient/ClientSession.swift", anchor, replacement, label)
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/Sources/FreefallClient/UI/HoloBlueprint.swift app/Sources/FreefallClient/UI/HoloTimeline.swift app/Sources/FreefallClient/ClientSession.swift
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "Wire builder hologram into session and add labeled point init"
+          git push origin HEAD:feat/freecode-jarvis-extras
