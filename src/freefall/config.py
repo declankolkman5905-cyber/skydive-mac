@@ -191,7 +191,7 @@ DRIVE_MAX_TURNS = 10
 @dataclass
 class Config:
     provider: str = "ollama:qwen3.5:4b-q4_K_M"  # free local vision + reasoning model
-    decider: str = "local"
+    decider: str = "openai:gpt-6-luna"
     dry_run: bool = True
 
     # capture
@@ -269,8 +269,8 @@ class Config:
     stt_early: str = "auto"
 
     # live mode (README: Live mode)
-    live_provider: str = "gemini-live:gemini-live-1"
-    grounder: str = "gemini-computer-use:gemini-3.5-flash-lite"  # "" = AX only
+    live_provider: str = ""
+    grounder: str = ""  # disabled by default; AX-only screen understanding
     live_silence_ms: int = 300  # end-of-speech silence before the live model answers
 
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off
@@ -306,7 +306,7 @@ class Config:
     memory_hints: bool = False
     # Refuse hosted model/data lanes. Live mode is disabled unless its backend
     # is local; user-invoked web/MCP integrations remain separate network tools.
-    local_only: bool = True
+    local_only: bool = False  # enable strict egress blocking when explicitly requested
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
