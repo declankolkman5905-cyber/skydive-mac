@@ -185,7 +185,7 @@ final class FakeSink: PCMSink {
             ButlerVoiceCandidate(identifier: "daniel-standard", name: "Daniel", language: "en-GB", quality: .standard, isMale: true, isNovelty: false, isPersonal: false),
             ButlerVoiceCandidate(identifier: "arthur-enhanced", name: "Arthur", language: "en-GB", quality: .enhanced, isMale: true, isNovelty: false, isPersonal: false),
             ButlerVoiceCandidate(identifier: "oliver-premium", name: "Oliver", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
-            ButlerVoiceCandidate(identifier: "daniel-premium", name: "Daniel", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "daniel-premium", name: "Daniel (Premium)", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
             ButlerVoiceCandidate(identifier: "female", name: "Eleanor", language: "en-GB", quality: .premium, isMale: false, isNovelty: false, isPersonal: false),
             ButlerVoiceCandidate(identifier: "us-male", name: "Alex", language: "en-US", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
             ButlerVoiceCandidate(identifier: "novelty", name: "Novelty", language: "en-GB", quality: .premium, isMale: true, isNovelty: true, isPersonal: false),
