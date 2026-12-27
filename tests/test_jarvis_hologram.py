@@ -57,13 +57,20 @@ class HologramStaticTests(unittest.TestCase):
             "API_KEY",
             "sk-",
             "Bearer ",
-            "telemetry",
             "analytics",
+            "Telemetry",
+            "posthog",
+            "sentry",
+            "mixpanel",
         ]
         for name in HOLO_FILES:
             text = read(UI / name)
             for word in banned:
                 self.assertNotIn(word, text, f"banned token {word} in {name}")
+            self.assertIsNone(
+                re.search(r"\btelemetry\b", text, re.IGNORECASE),
+                f"telemetry call in {name}",
+            )
 
     def test_no_bare_state_in_new_swift(self):
         files = [UI / name for name in HOLO_FILES] + [TESTS]

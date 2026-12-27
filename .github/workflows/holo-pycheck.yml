@@ -5,6 +5,7 @@ on:
     branches: [feat/freecode-jarvis-extras]
     paths:
       - '.github/workflows/holo-pycheck.yml'
+      - 'tests/test_jarvis_hologram.py'
 
 permissions:
   contents: read
