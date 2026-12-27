@@ -124,7 +124,7 @@ struct HoloTimeline {
             }
         }
 
-        let calloutsVisible = stage == .ready || (stage == .assemble && progress > 0.86)
+        let calloutsVisible = stage == .ready || stage == .release || (stage == .assemble && progress > 0.86)
 
         return Frame(
             elapsed: t,

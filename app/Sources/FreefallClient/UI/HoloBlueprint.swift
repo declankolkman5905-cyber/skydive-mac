@@ -243,3 +243,10 @@ enum HoloIntent {
         return hash
     }
 }
+
+// Labeled convenience initializer for hologram builders.
+extension HoloPoint {
+    init(x: Double, y: Double, z: Double) {
+        self.init(x, y, z)
+    }
+}

@@ -674,6 +674,7 @@ public final class ClientSession {
     /// model task: the title may be model text, so it is never remembered.
     public func sendText(_ text: String, replay: Bool = false) {
         resumeInput()
+        if !replay { HoloController.shared.handleRequest(text) }
         send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil))
     }
 
@@ -738,6 +739,7 @@ public final class ClientSession {
             saidOnDeviceNotice = true
             overlay?.model.say(SpeechFallback.notice)
         }
+        HoloController.shared.handleRequest(text)
         resumeInput()
         send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))
     }
@@ -1127,7 +1129,10 @@ public final class ClientSession {
             }
         case EventType.liveTranscript:
             if let t = try? env.payload(LiveTranscript.self) {
-                if t.role == "user" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }
+                if t.role == "user" {
+                    overlay?.model.transcript(t.text)
+                    HoloController.shared.handleRequest(t.text)
+                } else { overlay?.model.say(t.text) }
                 events.liveTranscript(t)
             }
         case EventType.liveActivity:
@@ -1575,6 +1580,7 @@ public final class ClientSession {
         if scope == .escape {
             voice.flush()
             escapePressed()
+            HoloController.shared.dismiss()
         }
         inFlight = nil
         busy = false
