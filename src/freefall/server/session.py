@@ -1747,7 +1747,7 @@ class Session:
                 spec = egress.check("live provider", spec, cfg)
             except ValueError as exc:
                 log(f"refused live.start: {exc}")
-                await self.emit("live.state", on=False, provider=redact(provider[:256]), error=str(exc))
+                await self.emit("live.state", on=False, provider=redact(spec[:256]), error=str(exc))
                 raise LiveStartError(str(exc)) from None
         if voice_stays_local(cfg) and split_spec(spec)[0] != "fake":
             # Live streams the microphone to its model; "voice stays on this
