@@ -35,7 +35,7 @@ enum BritishButlerVoice {
     static func shouldUseBritishButler(for language: String) -> Bool {
         let normalized = language.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "_", with: "-")
         guard !normalized.isEmpty else { return true } // auto-detect defaults to English butler delivery
-        return normalized.split(separator: "-", maxSplits: 1).first == "en"
+        return normalized.split(separator: "-", maxSplits: 1).first.map(String.init) == "en"
     }
 
     static func preferredIdentifier(in candidates: [ButlerVoiceCandidate]) -> String? {
