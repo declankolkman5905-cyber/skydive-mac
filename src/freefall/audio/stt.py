@@ -255,6 +255,9 @@ class GroqTranscription(OpenAITranscription):
     Keep automatic detection and every non-English selection untouched.
     """
 
+    def __init__(self, model: str, api_key: str | None, base_url: str, language: str = ""):
+        super().__init__(model, api_key, base_url, "groq", language)
+
     ENGLISH_PROMPT = (
         "British English. Transcribe the speaker verbatim. Preserve names, "
         "app names and on-screen labels; do not translate or paraphrase."
@@ -578,7 +581,7 @@ def make_stt(spec: str, config: Config) -> STT:
     if vendor == LOCAL_VENDOR:
         return LocalWhisper(model, config.base_url_unchecked(LOCAL_VENDOR), language)
     if vendor == "groq":
-        return GroqTranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
+        return GroqTranscription(model, config.api_key(vendor), config.base_url(vendor), language)
     if vendor in {"openai", "openai-compatible"}:
         return OpenAITranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
     if vendor == "deepseek":
