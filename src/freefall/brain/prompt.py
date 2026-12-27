@@ -50,7 +50,9 @@ def _context_items(
         return []
     result: list[str] = []
     remaining = total_chars
-    for raw in list(values)[-count:]:
+    # Spend the budget from newest to oldest, then restore chronological order.
+    # This ensures the latest correction or feedback survives a tight budget.
+    for raw in reversed(list(values)[-count:]):
         item = plain_note(raw) if clean else " ".join(str(raw).split())
         if not item:
             continue
@@ -63,7 +65,7 @@ def _context_items(
         remaining -= len(item)
         if remaining <= 0:
             break
-    return result
+    return list(reversed(result))
 
 
 _MAC_SHORTCUTS = """- Prefer keyboard shortcuts: cmd+space opens Spotlight, cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps.
