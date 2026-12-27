@@ -32,6 +32,12 @@ enum BritishButlerVoice {
         }
     }
 
+    static func shouldUseBritishButler(for language: String) -> Bool {
+        let normalized = language.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "_", with: "-")
+        guard !normalized.isEmpty else { return true } // auto-detect defaults to English butler delivery
+        return normalized.split(separator: "-", maxSplits: 1).first == "en"
+    }
+
     static func preferredIdentifier(in candidates: [ButlerVoiceCandidate]) -> String? {
         candidates.filter(eligible).sorted {
             if $0.quality != $1.quality { return $0.quality.rawValue > $1.quality.rawValue }
@@ -99,7 +105,7 @@ enum SpokenText {
         text = replace(#"\[([^\]]+)\]\[[^\]]*\]"#, in: text, with: "$1")
         text = replace(#"(?i)\b(?:https?://|www\.)[^\s<>()]+"#, in: text)
         text = replace(#"</?[A-Za-z][^>]*>"#, in: text)
-        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|applause|music|sound effects?)\]"#, in: text)
+        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|door (?:opens?|closes?)|footsteps|knocking|phone rings|applause|music|sound effects?)\]"#, in: text)
         text = replace(#"(?i)\((?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat)[^)]*\)"#, in: text)
         text = replace(#"(?i)\*(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?)[^*]*\*"#, in: text)
         text = replace(#"(?m)^[ \t]*#{1,6}[ \t]*"#, in: text)
