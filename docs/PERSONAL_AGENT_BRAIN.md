@@ -43,6 +43,18 @@ The Python brain is not separate from the Mac app: it plans, but the native Mac 
 5. **Research is split across experiments.** The search/recommendation branch contains a keyless DuckDuckGo/Wikipedia search path, while another branch contains local Jarvis-style extras. Those are useful candidates, but their branch histories diverge and they should be reviewed and ported deliberately.
 6. **Evaluation needs to drive model choices.** The repository has benchmarks, but capability changes need repeatable task suites that measure success, safety, latency and cost on the same Mac.
 
+## Hardware profile: MacBook Neo
+
+The first development target is the MacBook Neo with 8 GB unified memory. Treat this as a constrained local-inference device, not a workstation. Model weights, the context cache, screenshots, macOS and the rest of the app all compete for the same memory.
+
+- Begin testing with compact quantized vision models; the Qwen3-VL 2B download is about 1.9 GB and the 4B Instruct Q4 build is about 3.3 GB. A model's disk download size is not its full runtime memory requirement.
+- Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
+- Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
+- Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
+- The 20+ GB disk budget can hold several small models and app data, but it does not increase unified memory.
+
+The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
+
 ## Target brain design
 
 ### 1. Local capability router
