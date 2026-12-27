@@ -93,6 +93,8 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "risk_check",
         "risk_threshold",
         "risk_timeout_s",
+        # A cloned working directory cannot switch off the owner's local-only profile.
+        "local_only",
         "risk_fast_path",
         "confirmations",
         "drive_allowed",
@@ -302,6 +304,9 @@ class Config:
     # provider is selected and never into run logs. Building the index and
     # querying it need local Ollama. False: memory is never added.
     memory_hints: bool = False
+    # Refuse hosted model/data lanes. Live mode is disabled unless its backend
+    # is local; user-invoked web/MCP integrations remain separate network tools.
+    local_only: bool = False
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
@@ -684,9 +689,14 @@ def load_config(
     cfg.stt_early = early
     # public #1220: a planner on this computer keeps the safety check and
     # speech-to-text on it too, unless the user named a hosted one.
-    from .safety.egress import keep_local
+    from .safety.egress import keep_local, keep_local_only
 
     cfg.kept_local = keep_local(cfg)
+    if cfg.local_only:
+        try:
+            cfg.kept_local.extend(keep_local_only(cfg))
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
     return cfg
 
 
