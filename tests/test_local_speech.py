@@ -288,6 +288,11 @@ def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_
     assert isinstance(make_stt(config.stt, config), GroqTranscription)
 
 
+    config = Config(stt="groq:whisper-large-v3-turbo")
+    config.base_urls["groq"] = "https://api.groq.com/openai/v1"
+    assert isinstance(make_stt(config.stt, config), GroqTranscription)
+
+
 
 """On-device speech-to-text: catalog and install, offline."""
 
@@ -552,45 +557,3 @@ def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
 def test_language_follows_the_user(monkeypatch):
     monkeypatch.setenv("FREEFALL_SPEECH_LANGUAGE", "fr-FR")
     assert local_speech.language(("en", "de", "es", "fr")) == "fr"
-
-
-
-def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_for_english():
-    from freefall.audio.stt import GroqTranscription
-
-    english = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="en-GB")
-    form = english.form()
-    assert form["model"] == "whisper-large-v3"
-    assert form["response_format"] == "json"
-    assert form["language"] == "en"
-    assert "British English" in form["prompt"]
-    assert "verbatim" in form["prompt"]
-
-    french = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR")
-    assert french.form()["language"] == "fr"
-    assert "prompt" not in french.form()
-
-    automatic = GroqTranscription("whisper-large-v3-turbo", "test-key", "https://api.groq.com/openai/v1")
-    assert "language" not in automatic.form()
-    assert "prompt" not in automatic.form()
-
-
-
-def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_for_english():
-    from freefall.audio.stt import GroqTranscription
-
-    english = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="en-GB")
-    form = english.form()
-    assert form["model"] == "whisper-large-v3"
-    assert form["response_format"] == "json"
-    assert form["language"] == "en"
-    assert "British English" in form["prompt"]
-    assert "verbatim" in form["prompt"]
-
-    french = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR")
-    assert french.form()["language"] == "fr"
-    assert "prompt" not in french.form()
-
-    automatic = GroqTranscription("whisper-large-v3-turbo", "test-key", "https://api.groq.com/openai/v1")
-    assert "language" not in automatic.form()
-    assert "prompt" not in automatic.form()
