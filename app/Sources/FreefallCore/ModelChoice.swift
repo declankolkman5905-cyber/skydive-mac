@@ -33,74 +33,21 @@ public enum ModelChoice {
         return false
     }
 
-    /// The offer for the selected provider, nil when it can already work.
-    /// A Codex CLI signed in with ChatGPT comes first (no key to paste), then
-    /// a provider whose key is already saved, then Settings.
-    public static func offer(provider name: String, chatgpt: ChatGPTPlan.SignIn,
-                             keySaved: (String) -> Bool) -> Offer? {
-        guard needsRealModel(provider: name, keySaved: keySaved) else { return nil }
-        let p = BrainLaunch.provider(named: name)
-        let why = p.scripted ? demoNotice : "\(p.name) needs a key before it can work."
-        if chatgpt.usable {
-            return Offer(provider: ChatGPTPlan.providerName, title: "Use my ChatGPT plan",
-                         note: why + " You are signed in to ChatGPT in the Codex CLI, so Freefall can use that plan with no API key.")
-        }
-        if let ready = BrainLaunch.providers.first(where: { q in q.keyAccount.map(keySaved) ?? false }) {
-            return Offer(provider: ready.name, title: "Use \(ready.name)",
-                         note: why + " Your \(ready.name) key is already saved.")
-        }
-        return Offer(provider: nil, title: "Pick a real model",
-                     note: why + (p.scripted ? "" : " Paste it in Settings > Models, or pick another model."))
+    /// Free mode never recommends a hosted provider or API key. Any
+    /// non-local selection is directed back to the on-device model.
+    public static func offer(provider name: String, chatgpt _: ChatGPTPlan.SignIn,
+                             keySaved _: (String) -> Bool) -> Offer? {
+        guard name != "Local" else { return nil }
+        let why = BrainLaunch.provider(named: name).scripted
+            ? demoNotice
+            : "Hosted model providers are disabled in ALFRED's free local profile."
+        return Offer(
+            provider: "Local",
+            title: "Use Local",
+            note: why + " Choose Local and install Qwen3.5 2B once; after that it runs on this Mac without an API key."
+        )
     }
 
-    /// Saving a key while the Demo model is selected selects that key's
-    /// provider: Demo never silently stays on after the user set up a real
-    /// model. Any other selection is the user's own choice and is kept.
-    // MARK: - The benchmark's best for the first provider that works
-
-    /// The one default: the OpenRouter provider on its benchmark best overall
-    /// (model_picks.json), the same as the brain's `Config.provider`.
-    public static let defaultProvider = "Local"
-    public static var defaultModel: String { preselectedModel(provider: defaultProvider) }
-    public static var defaultSpec: String { BrainLaunch.spec(provider: defaultProvider, model: defaultModel) }
-
-    /// The model a provider starts on when the user connects it: its
-    /// benchmark best overall when that passed every safety check, else the
-    /// provider's usual default.
-    public static func preselectedModel(provider name: String, picks: ModelPicks = .shared) -> String {
-        let p = BrainLaunch.provider(named: name)
-        return picks.defaultModel(vendor: p.vendor, fallback: p.defaultModel)
-    }
-
-    /// Ollama model names that take images. Kept in step with
-    /// `VISION_HINTS` in src/freefall/first_model.py.
-    static let visionHints = ["qwen3-vl", "qwen2.5vl", "qwen3.5", "holo", "llava", "llama3.2-vision", "minicpm-v",
-                              "moondream", "gemma3", "granite3.2-vision", "mistral-small3", "-vl", "vision"]
-
-    /// Only the tested small local default is selected automatically.
-    /// Larger preinstalled vision models may exceed the Neo's memory budget.
-    public static func visionModel(_ pulled: [String]) -> String? {
-        let names = Set(pulled.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
-        let local = BrainLaunch.provider(named: "Local").defaultModel
-        return names.contains(local) ? local : nil
-    }
-
-    /// Providers with a key, in the Settings order.
-    static var keyedProviders: [BrainLaunch.Provider] { BrainLaunch.providers.filter { $0.keyAccount != nil } }
-
-    /// A fresh install uses the free local model if it is already installed.
-    /// Otherwise it stays in offline Demo mode until one is installed. API
-    /// keys and ChatGPT sign-in never trigger an automatic hosted selection.
-    public static func firstWorking(keySaved _: (String) -> Bool, chatgpt _: ChatGPTPlan.SignIn,
-                                    ollamaModels: [String], picks _: ModelPicks = .shared) -> (provider: String, model: String) {
-        if let vision = visionModel(ollamaModels) { return ("Local", vision) }
-        return ("Demo", BrainLaunch.provider(named: "Demo").defaultModel)
-    }
-
-    /// Only Demo can improve after the local Ollama model list is checked.
-    public static func mayImprove(provider name: String, picks _: ModelPicks = .shared) -> Bool {
-        name == "Demo"
-    }
 
     /// Saving an API key never changes the provider automatically.
     public static func providerAfterSavingKey(current name: String, account: String) -> String? {
