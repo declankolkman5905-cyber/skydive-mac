@@ -51,7 +51,7 @@ The first development target is the MacBook Neo with 8 GB unified memory. Treat 
 - Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
 - Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
 - Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
-- The 20+ GB disk budget can hold several small models and app data, but it does not increase unified memory.
+- The available model-storage budget is up to 40 GB. Treat that as a ceiling, not a target: begin with a small test set (for example, Qwen3-VL 2B at about 1.9 GB, Qwen3-VL 4B at about 3.3 GB, and nomic-embed-text at about 274 MB), leave room for app data and caches, and remove models that are not useful. These downloads can be stored side by side, but only one large model should be loaded at a time. Disk capacity does not increase unified memory.
 
 The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
 
