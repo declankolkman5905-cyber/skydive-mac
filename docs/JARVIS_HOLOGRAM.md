@@ -58,3 +58,13 @@ It shows a Gremlin drive blueprint: a toy kart with spinning wheels, Gizmo with 
 - `app/Sources/FreefallClient/ClientSession.swift`: local session hooks.
 - `app/Tests/FreefallClientTests/HoloBlueprintTests.swift`, `HoloActivityTests.swift`, `HoloGremlinTests.swift`: Swift tests.
 - `tests/test_jarvis_hologram.py`, `tests/test_jarvis_hologram_activity.py`, `tests/test_jarvis_gremlin.py`: static checks.
+
+## Gremlin drive upgrades
+
+The gremlin drive scene now shows more parts and more motion:
+
+- New blueprint parts: hanging aisle signs, ceiling strip lights, shelf product boxes with price tags, spilled goods and exhaust cones. The kart has a spoiler, headlights and a bumper.
+- The canvas draws scrolling aisle signs (TOYS, SPORT, HOME, PETS), scrolling product boxes with blinking tags, Gizmo with flapping ears and a moving mouth, exhaust puffs, a floor glow, a speed gauge and full speed streaks.
+- New trigger words: chase, flee, zoom, weave, dash, shopping cart, getaway and runaway. "mogwai" alone opens the scene.
+- Reduce Motion still shows a still frame with no scrolling, no streaks and no flicker.
+- Everything stays offline, free and local. No network, no api keys and no cost.

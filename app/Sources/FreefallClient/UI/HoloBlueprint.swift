@@ -121,7 +121,7 @@ enum HoloIntent {
         "planning", "construct", "constructing", "fabricate", "fabricating", "make", "making", "create",
         "creating", "render", "rendering", "draw", "drawing", "prototype", "invent", "inventing",
         "engineer", "engineering", "show", "showing", "open", "opening", "launch", "launching", "save",
-        "saving", "drive", "driving", "drives", "race", "racing", "speed", "speeding", "escape", "escaping",
+        "saving", "drive", "driving", "drives", "race", "racing", "speed", "speeding", "escape", "escaping", "chase", "chasing", "flee", "fleeing", "zoom", "zooming", "weave", "weaving", "dash", "dashing",
         "visualize", "visualizing", "visualise", "visualising", "display", "displaying",
     ]
     static let objects: Set<String> = [
@@ -143,7 +143,7 @@ enum HoloIntent {
         "sites", "desktop", "desktops", "company", "companies", "business", "businesses", "brand",
         "brands", "startup", "startups", "logo", "logos", "email", "emails", "message", "messages",
         "icon", "icons", "banner", "poster", "card", "invitation", "resume", "letter", "report",
-        "chart", "diagram", "map", "gremlin", "gremlins", "gizmo", "mogwai", "store", "department", "aisle", "aisles",
+        "chart", "diagram", "map", "gremlin", "gremlins", "gizmo", "gizmos", "mogwai", "mogwais", "store", "stores", "department", "aisle", "aisles", "shopping", "cart", "carts", "getaway", "runaway", "chase",
         "something", "thing",
     ]
 
@@ -192,7 +192,7 @@ enum HoloIntent {
         let lower = text.lowercased()
         if isActivityQuery(text) || isDesignRequest(text) { return true }
         if lower.contains("hologram") { return true }
-        if lower.contains("gremlin") || lower.contains("gizmo") { return true }
+        if lower.contains("gremlin") || lower.contains("gizmo") || lower.contains("mogwai") { return true }
         let set = Set(tokens(text))
         if set.contains("visualize") || set.contains("visualise") { return true }
         if lower.hasPrefix("show me ") || lower.hasPrefix("show ") || lower.hasPrefix("display ") { return true }

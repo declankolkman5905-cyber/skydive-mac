@@ -212,8 +212,9 @@ enum HoloEngine {
             for i in 0..<(tokens.count - 1) where tokens[i] == a && tokens[i + 1] == b { return true }
             return false
         }
-        if !words.isDisjoint(with: ["gremlin", "gremlins", "gizmo", "mogwai"]) { return .gremlin }
-        if (words.contains("drive") || words.contains("driving") || words.contains("drives")) && (words.contains("store") || words.contains("department") || words.contains("aisle")) { return .gremlin }
+        if !words.isDisjoint(with: ["gremlin", "gremlins", "gizmo", "gizmos", "mogwai", "mogwais"]) { return .gremlin }
+        if (words.contains("drive") || words.contains("driving") || words.contains("drives") || words.contains("race") || words.contains("racing") || words.contains("chase") || words.contains("chasing") || words.contains("speed") || words.contains("speeding") || words.contains("getaway") || words.contains("runaway") || words.contains("zoom") || words.contains("zooming") || words.contains("flee") || words.contains("fleeing")) && (words.contains("store") || words.contains("stores") || words.contains("department") || words.contains("aisle") || words.contains("aisles") || words.contains("shopping") || words.contains("cart") || words.contains("carts") || words.contains("kart")) { return .gremlin }
+        if (words.contains("shopping") && words.contains("cart")) || ((words.contains("gizmo") || words.contains("gremlin")) && words.contains("kart")) { return .gremlin }
         if !words.isDisjoint(with: ["suit", "armor", "armour", "helmet", "gauntlet", "costume", "exosuit"]) || (words.contains("iron") && words.contains("man")) { return .suit }
         if hasPhrase("desk", "lamp") || hasPhrase("table", "lamp") || hasPhrase("desk", "light") || hasPhrase("table", "light") { return .lamp }
         let roomWords: Set<String> = ["room", "office", "studio", "workshop", "garage", "shed", "house", "kitchen", "lab", "floorplan"]
