@@ -53,12 +53,25 @@ import Testing
         #expect(ModelChoice.offer(provider: "Local", chatgpt: .missing, keySaved: noKeys) == nil)
     }
 
-    @Test func savingAKeyLeavesTheDemoModel() {
-        #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "ANTHROPIC_API_KEY") == "Anthropic")
-        #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "OPENAI_API_KEY") == "OpenAI")
-        // A real provider the user picked is kept (the OpenAI key also serves voice).
-        #expect(ModelChoice.providerAfterSavingKey(current: "Gemini", account: "OPENAI_API_KEY") == nil)
+    @Test func savingAKeyNeverSilentlySelectsAPaidProvider() {
+        #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "ANTHROPIC_API_KEY") == nil)
+        #expect(ModelChoice.providerAfterSavingKey(current: "Local", account: "OPENAI_API_KEY") == nil)
         #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "NOT_A_KEY") == nil)
+    }
+
+    @Test func newInstallsAlwaysChooseTheSingleLocalModel() {
+        let savedKey: (String) -> Bool = { _ in true }
+        let local = BrainLaunch.provider(named: "Local").defaultModel
+        #expect(ModelChoice.defaultProvider == "Local")
+        #expect(ModelChoice.defaultModel == "qwen3.5:2b")
+        #expect(ModelChoice.defaultSpec == "ollama:qwen3.5:2b")
+        #expect(ModelChoice.firstWorking(keySaved: savedKey, chatgpt: .chatgpt, ollamaModels: []) == ("Local", local))
+        #expect(ModelChoice.firstWorking(keySaved: savedKey, chatgpt: .chatgpt,
+                                          ollamaModels: ["qwen3-vl:4b-instruct"]) == ("Local", local))
+        #expect(ModelChoice.firstWorking(keySaved: savedKey, chatgpt: .missing,
+                                          ollamaModels: ["qwen3.5:2b"]) == ("Local", local))
+        #expect(ModelChoice.mayImprove(provider: "Local"))
+        #expect(!ModelChoice.mayImprove(provider: "OpenAI"))
     }
 
     @Test func turningTheChatGPTPlanOffNeverGoesBackToDemo() {
