@@ -16,12 +16,17 @@ import Testing
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 
+    @Test func localAndDemoBrainsReceiveNoSavedCloudApiKeys() {
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Local", liveProvider: "gemini-live:gemini-live-1") == [])
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Demo", liveProvider: "openai-realtime:gpt-realtime") == [])
+    }
+
     @Test func brainGetsTheSelectedProvidersKeyNotEveryKey() {
         #expect(BrainLaunch.brainKeyAccounts(provider: "OpenRouter", liveProvider: "gemini-live:gemini-4-live")
             == ["OPENROUTER_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"])
         #expect(BrainLaunch.brainKeyAccounts(provider: "Anthropic", liveProvider: "openai-realtime:gpt-realtime")
             == ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"])
-        #expect(BrainLaunch.brainKeyAccounts(provider: "Demo", liveProvider: "gemini-live:x") == ["GEMINI_API_KEY", "OPENAI_API_KEY"])
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Demo", liveProvider: "gemini-live:x") == [])
         #expect(!BrainLaunch.brainKeyAccounts(provider: "OpenAI", liveProvider: "openai:x").contains("OPENROUTER_API_KEY"))
     }
 
