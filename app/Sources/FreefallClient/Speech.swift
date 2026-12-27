@@ -29,14 +29,17 @@ public struct SpeechSettings: Equatable, Sendable {
     /// On-device: an AVSpeechSynthesisVoice identifier (nil = the system
     /// voice for the user's language). Cloud: an OpenAI voice name.
     public var voice: String?
+    /// Language code used by the app's existing voice-language setting; empty = detect.
+    public var language: String = ""
     /// 0...1; default is just brisker than normal without sounding hurried.
     public var rate: Double = 0.54
 
-    public init(enabled: Bool = false, engine: Engine = .system, voice: String? = nil, rate: Double = 0.54) {
+    public init(enabled: Bool = false, engine: Engine = .system, voice: String? = nil, rate: Double = 0.54, language: String = "") {
         self.enabled = enabled
         self.engine = engine
         self.voice = voice
         self.rate = rate
+        self.language = language
     }
 
     public static let defaultCloudVoice = "onyx"
@@ -48,10 +51,11 @@ public enum Speech {
     /// voice needs an OpenAI key; without one the on-device voice speaks.
     public static func make(_ s: SpeechSettings, openAIKey: () -> String?) -> SpeechEngine? {
         guard s.enabled else { return nil }
-        let local = SystemSpeech(voice: s.engine == .system ? s.voice : nil, rate: s.rate)
+        let local = SystemSpeech(voice: s.engine == .system ? s.voice : nil, language: s.language, rate: s.rate)
         if s.engine == .openai, let key = openAIKey()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
             let voice = s.voice.flatMap { SpeechSettings.cloudVoices.contains($0) ? $0 : nil } ?? SpeechSettings.defaultCloudVoice
-            return OpenAISpeech(key: key, voice: voice, rate: s.rate, fallback: local)
+            return OpenAISpeech(key: key, voice: voice, rate: s.rate,
+                                instructions: OpenAISpeech.instructions(for: s.language), fallback: local)
         }
         return local
     }
@@ -66,8 +70,10 @@ public final class SystemSpeech: SpeechEngine {
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
 
-    public init(voice: String? = nil, rate: Double = 0.54) {
-        self.voice = voice.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? BritishButlerVoice.preferredVoice()
+    public init(voice: String? = nil, language: String = "", rate: Double = 0.54) {
+        let languageVoice = language.isEmpty ? nil : AVSpeechSynthesisVoice(language: language)
+        self.voice = voice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
+            ?? (BritishButlerVoice.shouldUseBritishButler(for: language) ? BritishButlerVoice.preferredVoice() : languageVoice)
         // AVSpeechUtterance's own scale: 0...1, default 0.5.
         let lo = Double(AVSpeechUtteranceMinimumSpeechRate), hi = Double(AVSpeechUtteranceMaximumSpeechRate)
         self.rate = Float(lo + (hi - lo) * min(1, max(0, rate)))
@@ -115,7 +121,12 @@ public final class OpenAISpeech: SpeechEngine {
     public static let endpoint = URL(string: "https://api.openai.com/v1/audio/speech")!
     public static let model = "gpt-4o-mini-tts"
     /// Supported by gpt-4o-mini-tts; legacy tts-1 models ignore this field.
-    public static let instructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Do not add words, stage directions, or dramatic pauses."
+    public static let instructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Read only the supplied text in English; do not translate, paraphrase, or add words, stage directions, or dramatic pauses."
+    public static let multilingualInstructions = "Read only the supplied text in its original language. Preserve the wording and pronunciation; do not translate, paraphrase, or add words. Use calm, warm, clear diction and natural, lightly brisk pacing, without dramatic pauses."
+
+    public static func instructions(for language: String) -> String {
+        BritishButlerVoice.shouldUseBritishButler(for: language) ? instructions : multilingualInstructions
+    }
     /// 100 ms of PCM16 at 24 kHz: the first chunk played, and each after it.
     static let chunkBytes = 4_800
 
@@ -125,6 +136,7 @@ public final class OpenAISpeech: SpeechEngine {
     let key: String
     let voice: String
     let speed: Double
+    let instructions: String
     let sink: PCMSink
     let fetch: Fetch
     let fallback: SpeechEngine?
@@ -140,10 +152,12 @@ public final class OpenAISpeech: SpeechEngine {
     private var worker: Task<Void, Never>?
     private var generation = 0
 
-    public init(key: String, voice: String = SpeechSettings.defaultCloudVoice, rate: Double = 0.54, sink: PCMSink = VoicePlayer(),
+    public init(key: String, voice: String = SpeechSettings.defaultCloudVoice, rate: Double = 0.54,
+                instructions: String = OpenAISpeech.instructions, sink: PCMSink = VoicePlayer(),
                 fallback: SpeechEngine? = nil, fetch: @escaping Fetch = OpenAISpeech.urlSessionFetch) {
         self.key = key
         self.voice = voice
+        self.instructions = instructions
         // 0.5 -> 1x; 0 -> 0.5x; 1 -> 2x (the API takes 0.25...4).
         self.speed = pow(2, (min(1, max(0, rate)) - 0.5) * 2)
         self.sink = sink
@@ -159,7 +173,7 @@ public final class OpenAISpeech: SpeechEngine {
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["model": Self.model, "input": SpokenText.clean(text), "voice": voice,
                                    "response_format": "pcm", "speed": (speed * 100).rounded() / 100,
-                                   "instructions": Self.instructions]
+                                   "instructions": instructions]
         r.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return r
     }
