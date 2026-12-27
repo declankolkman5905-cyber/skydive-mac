@@ -17,7 +17,13 @@ import pytest
 from freefall.cli import _ping
 from freefall.config import Config
 from freefall.providers import _http, get_provider
-from freefall.providers.anthropic import MAX_OUTPUT_CAP, THINKING_HEADROOM, build_payload, output_budget
+from freefall.providers.anthropic import (
+    CLAUDE_56_MIN_OUTPUT,
+    MAX_OUTPUT_CAP,
+    THINKING_HEADROOM,
+    build_payload,
+    output_budget,
+)
 from freefall.providers.base import Message
 from test_brain import make
 
@@ -109,6 +115,19 @@ def test_the_payload_carries_the_budget():
     assert build_payload("claude-sonnet-4-20250514", msgs, [], 600)["max_tokens"] == 600
 
 
+@pytest.mark.parametrize(
+    "model, effort",
+    [("claude-opus-5-6", "high"), ("claude-sonnet-5-6", "medium")],
+)
+def test_claude_56_uses_adaptive_effort_and_a_real_reasoning_budget(model, effort):
+    msgs = [Message("system", "rules"), Message("user", "task")]
+    payload = build_payload(model, msgs, [], 600)
+
+    assert payload["max_tokens"] == CLAUDE_56_MIN_OUTPUT
+    assert payload["output_config"] == {"effort": effort}
+    assert "thinking" not in payload
+
+
 def test_the_room_never_goes_over_the_output_cap():
     assert output_budget("claude-opus-5-6", 127000) == MAX_OUTPUT_CAP
-    assert output_budget("claude-opus-5-6", 200000) == 200000  # a caller above the cap keeps its own number
+    assert output_budget("claude-opus-5-6", 200000) == MAX_OUTPUT_CAP  # never ask the API for an invalid output cap
