@@ -1,0 +1,31 @@
+name: holo-mini-gremlin-patch
+on:
+  push:
+    paths:
+      - ".github/workflows/holo-mini-gremlin-patch.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/freecode-jarvis-extras
+      - name: Patch, test, parse and push
+        run: |
+          set -euo pipefail
+          python3 .holo_patch_mini_gremlin.py
+          python3 tests/test_jarvis_mini_gremlin.py
+          python3 tests/test_jarvis_hologram.py
+          python3 tests/test_jarvis_hologram_activity.py
+          python3 tests/test_jarvis_gremlin.py
+          python3 tests/test_jarvis_gremlin_upgrade.py
+          /usr/local/bin/swiftc -parse app/Sources/FreefallClient/UI/HoloHud.swift app/Sources/FreefallClient/UI/HoloBlueprintView.swift app/Sources/FreefallClient/UI/HoloGremlinDriveView.swift app/Sources/FreefallClient/UI/HoloBlueprint.swift app/Sources/FreefallClient/UI/HoloEngine.swift app/Sources/FreefallClient/UI/HoloTimeline.swift app/Sources/FreefallClient/UI/Theme.swift app/Tests/FreefallClientTests/HoloGremlinTests.swift
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .holo_patch_mini_gremlin.py .github/workflows/holo-mini-gremlin-patch.yml
+          git add -A
+          git commit -m "Add Mini Gremlin HUD badge"
+          git push origin HEAD:feat/freecode-jarvis-extras
