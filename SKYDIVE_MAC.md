@@ -33,13 +33,14 @@ On first open, macOS asks for Screen Recording, Accessibility and Microphone acc
 
 The language data, Python dict and Swift picker are kept in sync by `tests/test_language_catalog.py`. The Python doctor JSON tests and existing doctor tests pass locally in a Python 3.12 virtual environment. Everything else comes from upstream Freefall at commit `3e3ff81`. This fork has not been compiled on a Mac in this environment; run `make app` and `make test` before you rely on it.
 
-## Free extras built into this fork
+## Optional free extras (not required for the core assistant)
 
-These extras add no paid service, key or subscription. They use macOS Accessibility, AppleScript, local files and **local Ollama only**. Remote Ollama URLs are refused before any request is sent.
+These are add-ons, not requirements for the core voice-and-screen assistant. They add no paid service, key or subscription and use macOS Accessibility, AppleScript, local files and **local Ollama only**. Remote Ollama URLs are refused before any request is sent. On the 8 GB MacBook Neo, skip the extra model downloads below during initial setup: they are only needed for the optional homework and memory features. Each model adds disk use and may compete for unified memory when loaded.
 
 ```bash
-ollama pull llama3.2               # free local brain for homework and memory search
-ollama pull nomic-embed-text        # free local embeddings
+# Optional only: install these if you decide to use homework drafting or memory search.
+ollama pull llama3.2               # separate text model for the homework critic
+ollama pull nomic-embed-text        # separate embedding model for local memory search
 .venv/bin/python -m freefall.extras mode suit
 .venv/bin/python -m freefall.extras homework "Explain fractions"
 .venv/bin/python -m freefall.extras memory index
@@ -56,8 +57,8 @@ After `make app`, `freefall-extras` is the same command.
 - **On-screen rings.** Before a piloted click, double-click, drag or pointer preview, the overlay draws a short glowing gold ring over the real control and keeps flying the pointer to it. Frames come from the Accessibility snapshot; code is in `app/Sources/FreefallClient/ClientSession.swift` and `UI/Overlay.swift`.
 - **Watch me once.** `routine teach NAME --seconds 20` records clicks with a Quartz event tap and Accessibility hit-testing, then saves a named routine in the existing routine format (no typed text or secrets are stored). Review it with `routine show NAME`, remove it with `routine delete NAME`. In the app, say or type `run my NAME routine` (or `run NAME`) to replay a saved routine through the normal pilot and safety gate without a model.
 - **Proactive heartbeat.** Checks frontmost app, battery, next calendar event and unread mail, speaks only for what you allow, and respects quiet hours (default 22:00-08:00) and cooldowns. Use `--watch 60` to check every minute. The Mac app's owner session runs it every minute in the background; the current mode's quiet hours (study 08:00-23:59) also silence it.
-- **Homework critic loop.** Outline, draft, self-critique and revise with local Ollama; the saved Markdown file includes a `## Teacher's notes` section in `~/.freefall/homework`.
-- **Local memory search.** Indexes `~/Documents` text files, Apple Notes, Mail (`.emlx`) and Safari bookmarks/tabs with `nomic-embed-text`, then ranks results offline in `~/.freefall/memory-index.json`. In the app, say `search memory for ...` or `what was that file about ...` for a spoken local answer. Optional planner recall is off by default: set `memory_hints = true` in your config to add up to three matching excerpts to the planner prompt for each task, and preview them first with `.venv/bin/freefall-extras memory recall "query"`. See [docs/MEMORY_RECALL.md](docs/MEMORY_RECALL.md).
+- **Homework critic loop.** Optional; requires the separate `llama3.2` text model. Outline, draft, self-critique and revise with local Ollama; the saved Markdown file includes a `## Teacher's notes` section in `~/.freefall/homework`.
+- **Local memory search.** Optional; requires the separate `nomic-embed-text` embedding model. Indexes `~/Documents` text files, Apple Notes, Mail (`.emlx`) and Safari bookmarks/tabs, then ranks results offline in `~/.freefall/memory-index.json`. In the app, say `search memory for ...` or `what was that file about ...` for a spoken local answer. Optional planner recall is off by default: set `memory_hints = true` in your config to add up to three matching excerpts to the planner prompt for each task, and preview them first with `.venv/bin/freefall-extras memory recall "query"`. See [docs/MEMORY_RECALL.md](docs/MEMORY_RECALL.md).
 - **Failure replay.** Records which control worked for a click in `~/.freefall/click-memory.json` and gives the pilot a one-time retry hint (fresh screenshot, re-inspect, use the known control) only after safe failures such as `stale_target` or `no_target_app`.
 - **Call mode.** `call NAME` builds a brief from your local memory index, finds a phone or email in Contacts, and opens a `facetime://` link only when you pass `--call`. In the app, say `brief me on NAME` for the local card, or `call NAME` to hear the brief and open the FaceTime app (no paid calling service).
 - **Mode switches.** `mode suit`, `mode study`, `mode red alert` and `mode normal` save the active mode and print the HUD colour, spoken line, app list and rules; `study` also lists a blocklist and quiet hours. In the app, say `suit up`, `study mode`, `red alert` or `normal` to switch the HUD accent and mode title, save `~/.freefall/mode.json` and run the mode's app actions.
@@ -75,6 +76,16 @@ make demo
 ```
 
 Hosted models can cost money; local models do not. Read [README.md](README.md#what-leaves-your-computer) and [SECURITY.md](SECURITY.md) before you give it access to your screen or accounts.
+
+### Lightweight local setup for MacBook Neo
+
+The initial local setup uses **one** vision model: [Qwen3-VL 2B Instruct](https://ollama.com/library/qwen3-vl:2b-instruct), about 1.9 GB on disk. After installing Ollama, pull it only when you are ready to use the Local provider:
+
+```bash
+ollama pull qwen3-vl:2b-instruct
+```
+
+The app does not download models automatically. Keep this as the only extra model at first. Do not also pull the optional `llama3.2` or `nomic-embed-text` models just to run the main assistant. Add those later only when you actually want their separate homework or memory-search features. The 40 GB limit is a hard ceiling, not a target; disk space does not increase the Neo's 8 GB unified memory.
 
 ## Sources
 
