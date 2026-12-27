@@ -4,6 +4,7 @@ import Testing
 
 @Suite("Gremlin drive hologram")
 struct HoloGremlinTests {
+    // The engine route is HoloEngine.buildGremlin via HoloKind.gremlin.
     @Test("Gremlin drive triggers")
     func triggers() {
         #expect(HoloIntent.isDesignRequest("Gremlin driving through a department store"))
