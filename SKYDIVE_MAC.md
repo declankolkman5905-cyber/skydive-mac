@@ -79,17 +79,17 @@ Hosted models can cost money; local models do not. Read [README.md](README.md#wh
 
 ### Lightweight, free local setup for MacBook Neo
 
-The stronger local default is [Qwen3.5 4B Q4_K_M](https://ollama.com/library/qwen3.5:4b-q4_K_M), an open-weight multimodal reasoning model with vision, tool-use and built-in thinking. The quantized Ollama download is about **3.3 GB** and is Apache 2.0 licensed. It runs locally through Ollama; after the one-time download, inference does not require a paid API or send prompts to a model company.
+The stronger local default is [Qwen3.5 2B Q4_K_M](https://ollama.com/library/qwen3.5:2b-q4_K_M), an open-weight multimodal reasoning model with vision, tool-use and built-in thinking. The quantized Ollama download is about **1.9 GB** and is Apache 2.0 licensed. It runs locally through Ollama; after the one-time download, inference does not require a paid API or send prompts to a model company.
 
 Install Ollama, then pull this one model only when you are ready:
 
 ```bash
-ollama pull qwen3.5:4b-q4_K_M
+ollama pull qwen3.5:2b-q4_K_M
 ```
 
 Qwen3.5 thinking is enabled by default in the brain for this model. The planner understands its `<think>...</think>` reasoning blocks and only executes commands from the final answer, not draft actions in the thinking. Other Ollama models keep the existing fast default unless the user opts in to thinking.
 
-The Neo has 8 GB of unified memory, so a 4B model is still a tight fit. Ollama's small-memory default context is deliberately conservative; long-context work will be more limited than on a machine with more RAM. Keep only one main model loaded, leave optional Llama and embedding downloads off, and remove replaced weights rather than collecting models. The brain's total model-download budget is strictly **under 15 GB**; this is a ceiling, not a target. The model file size is not the same as its full runtime memory use.
+The Neo has 8 GB of unified memory, so a 2B model is a more comfortable fit. Ollama's small-memory default context is deliberately conservative; long-context work will be more limited than on a machine with more RAM. Keep only one main model loaded, leave optional Llama and embedding downloads off, and remove replaced weights rather than collecting models. The brain's total model-download budget is strictly **under 15 GB**; this is a ceiling, not a target. The model file size is not the same as its full runtime memory use.
 
 ALFRED's local model provides useful reasoning and computer vision, but it does not become Claude Opus/Sonnet 5.6 just because the agent wrapper is better. The brain improves reliability with bounded context, tool contracts, fresh screen observations, safety checks, and verification. No paid API key is needed for this local profile.
 
