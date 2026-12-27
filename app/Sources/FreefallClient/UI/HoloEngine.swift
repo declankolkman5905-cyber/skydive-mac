@@ -176,6 +176,9 @@ enum HoloEngine {
         case .drone: buildDrone(spec, &draft, &features)
         case .lamp: buildLamp(spec, &draft, &features)
         case .stand: buildStand(spec, &draft, &features)
+        case .folder: buildFolder(spec, &draft, &features)
+        case .file: buildFile(spec, &draft, &features)
+        case .window: buildWindow(spec, &draft, &features)
         case .box, .generic: buildBox(spec, &draft, &features)
         }
         if draft.parts.isEmpty { buildBox(spec, &draft, &features, minimal: true) }
@@ -224,6 +227,9 @@ enum HoloEngine {
         if !words.isDisjoint(with: ["robot", "rover", "android", "mech"]) { return .robot }
         if !words.isDisjoint(with: ["lamp", "light", "lights", "chandelier", "lantern"]) { return .lamp }
         if !words.isDisjoint(with: ["stand", "mount", "holder"]) { return .stand }
+        if !words.isDisjoint(with: ["folder", "folders", "directory", "directories"]) { return .folder }
+        if !words.isDisjoint(with: ["file", "files", "document", "documents", "doc", "docs", "note", "notes", "image", "images", "photo", "photos", "picture", "pictures", "screenshot", "screenshots", "video", "videos", "pdf", "spreadsheet", "presentation"]) { return .file }
+        if !words.isDisjoint(with: ["window", "windows", "app", "apps", "application", "applications", "program", "programs", "browser", "browsers", "website", "websites", "web", "site", "sites", "desktop", "desktops", "finder"]) { return .window }
         if !words.isDisjoint(with: ["box", "case", "crate", "organizer", "tray", "speaker", "speakers", "suitcase", "backpack", "bag", "frame", "panel", "container", "basket", "phone", "tablet", "computer", "pc", "monitor", "tv"]) { return .box }
         return .generic
     }
@@ -242,6 +248,9 @@ enum HoloEngine {
         case .lamp: return (32, 32, 150)
         case .box: return (44, 32, 32)
         case .stand: return (36, 26, 110)
+        case .folder: return (26, 6, 24)
+        case .file: return (21, 4, 28)
+        case .window: return (90, 4, 56)
         case .generic: return (80, 50, 80)
         }
     }
@@ -263,7 +272,28 @@ enum HoloEngine {
             return "CASE"
         }
         if kind == .stand && spec.has("phone") { return "PHONE STAND" }
-        if kind == .generic { return "CONCEPT OBJECT" }
+        if kind == .folder { return spec.has("new") ? "NEW FOLDER" : "FOLDER" }
+        if kind == .file {
+            if spec.hasAny(["image", "images", "photo", "photos", "picture", "pictures"]) { return "IMAGE FILE" }
+            if spec.has("screenshot") { return "SCREENSHOT" }
+            if spec.has("video") { return "VIDEO FILE" }
+            if spec.hasAny(["note", "notes"]) { return "NOTE" }
+            if spec.hasAny(["document", "documents", "doc", "docs"]) { return "DOCUMENT" }
+            return spec.has("new") ? "NEW FILE" : "FILE"
+        }
+        if kind == .window {
+            if spec.hasAny(["browser", "browsers", "website", "websites", "web", "site", "sites"]) { return "BROWSER" }
+            if spec.hasAny(["app", "apps", "application", "applications", "program", "programs"]) { return "APP WINDOW" }
+            if spec.has("desktop") { return "DESKTOP" }
+            return "WINDOW"
+        }
+        if kind == .generic {
+            let stop: Set<String> = HoloIntent.verbs.union(["a", "an", "the", "me", "my", "our", "your", "for", "of", "on", "in", "to", "with", "and", "please", "jarvis", "new", "show", "hologram", "visualize", "visualise", "blueprint", "that", "this", "it", "is", "are", "what", "you", "doing", "press", "type", "click", "move", "scroll", "cmd", "shift", "key", "keys", "current", "standby"])
+            if let word = spec.tokens.first(where: { $0.count > 2 && !stop.contains($0) && !$0.allSatisfy({ $0.isNumber }) }) {
+                return word.uppercased()
+            }
+            return "CONCEPT OBJECT"
+        }
         let mods = ["standing", "adjustable", "corner", "glass", "gaming", "modular", "compact", "floating", "wall", "led", "portable", "heavy"]
         let picked = mods.filter { spec.has($0) }.prefix(2).map { $0.uppercased() }
         return (picked + [kind.noun]).joined(separator: " ")
@@ -303,6 +333,9 @@ enum HoloEngine {
         case .lamp: preferred = ["Shade", "Bulb", "Stem"]
         case .stand: preferred = ["Cradle", "Device", "Base"]
         case .box: preferred = ["Shell", "Display", "Drivers", "Drawers", "Light bar"]
+        case .folder: preferred = ["Tab", "Front", "Label", "Papers"]
+        case .file: preferred = ["Sheet", "Fold", "Text", "Picture"]
+        case .window: preferred = ["Window", "Title bar", "Sidebar", "Cards"]
         case .generic: preferred = ["Shell", "Legs"]
         }
         var out: [HoloCallout] = []

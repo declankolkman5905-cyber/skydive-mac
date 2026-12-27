@@ -93,7 +93,6 @@ final class HoloController {
 
     private func showOnMain(_ blueprint: HoloBlueprint) {
         dismissOnMain()
-        lastShownActivity = blueprint.title
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let frame = screen.frame
         let p = HoloPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

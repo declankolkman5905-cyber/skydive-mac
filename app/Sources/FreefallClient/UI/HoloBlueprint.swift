@@ -4,7 +4,7 @@ import Foundation
 // No network, no model and no keys: the description is parsed on this Mac.
 
 enum HoloKind: String, Equatable, Sendable {
-    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, generic
+    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, folder, file, window, generic
 
     var noun: String {
         switch self {
@@ -20,6 +20,9 @@ enum HoloKind: String, Equatable, Sendable {
         case .lamp: return "LAMP"
         case .box: return "CASE"
         case .stand: return "STAND"
+        case .folder: return "FOLDER"
+        case .file: return "FILE"
+        case .window: return "WINDOW"
         case .generic: return "CONCEPT OBJECT"
         }
     }
@@ -113,8 +116,11 @@ enum HoloFormat {
 
 enum HoloIntent {
     static let verbs: Set<String> = [
-        "build", "building", "design", "designing", "sketch", "draft", "plan", "construct",
-        "fabricate", "make", "create", "render", "draw", "prototype", "invent", "engineer", "show",
+        "build", "building", "design", "designing", "sketch", "sketching", "draft", "drafting", "plan",
+        "planning", "construct", "constructing", "fabricate", "fabricating", "make", "making", "create",
+        "creating", "render", "rendering", "draw", "drawing", "prototype", "invent", "inventing",
+        "engineer", "engineering", "show", "showing", "open", "opening", "launch", "launching", "save",
+        "saving", "visualize", "visualizing", "visualise", "visualising", "display", "displaying",
     ]
     static let objects: Set<String> = [
         "desk", "table", "workbench", "bench", "tabletop", "counter", "shelf", "shelves", "bookcase",
@@ -127,7 +133,15 @@ enum HoloIntent {
         "sneakers", "bike", "bicycle", "car", "kart", "boat", "plane", "rocket", "tool", "tray",
         "planter", "mirror", "clock", "watch", "phone", "computer", "pc", "monitor", "tv", "pillow",
         "door", "window", "stairs", "railing", "fence", "deck", "patio", "suitcase", "backpack", "bag",
-        "wallet", "sword", "shield", "blaster", "something", "thing",
+        "wallet", "sword", "shield", "blaster", "folder", "folders", "directory", "directories", "file",
+        "files", "document", "documents", "doc", "docs", "note", "notes", "image", "images", "photo",
+        "photos", "picture", "pictures", "screenshot", "screenshots", "video", "videos", "pdf",
+        "spreadsheet", "presentation", "app", "apps", "application", "applications", "program",
+        "programs", "window", "windows", "browser", "browsers", "website", "websites", "web", "site",
+        "sites", "desktop", "desktops", "company", "companies", "business", "businesses", "brand",
+        "brands", "startup", "startups", "logo", "logos", "email", "emails", "message", "messages",
+        "icon", "icons", "banner", "poster", "card", "invitation", "resume", "letter", "report",
+        "chart", "diagram", "map", "something", "thing",
     ]
 
     static func tokens(_ text: String) -> [String] {
@@ -162,6 +176,62 @@ enum HoloIntent {
         let hasVerb = !set.isDisjoint(with: verbs) || lower.contains("build me") || lower.contains("design me")
         let hasObject = !set.isDisjoint(with: objects) || lower.contains("3d model") || lower.contains("3d print")
         return hasVerb && hasObject
+    }
+
+    static func isActivityQuery(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        if lower.contains("what are you doing") || lower.contains("what you're doing") || lower.contains("what you are doing") { return true }
+        if lower.contains("show activity") || lower.contains("current activity") || lower.contains("show me the activity") { return true }
+        return false
+    }
+
+    static func isHologramRequest(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        if isActivityQuery(text) || isDesignRequest(text) { return true }
+        if lower.contains("hologram") { return true }
+        let set = Set(tokens(text))
+        if set.contains("visualize") || set.contains("visualise") { return true }
+        if lower.hasPrefix("show me ") || lower.hasPrefix("show ") || lower.hasPrefix("display ") { return true }
+        if lower.hasPrefix("bring up ") || lower.hasPrefix("give me ") { return true }
+        if lower.hasPrefix("open ") || lower.hasPrefix("launch ") { return true }
+        return false
+    }
+
+    static func holoSubject(from text: String) -> String {
+        if isActivityQuery(text) { return "" }
+        var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bare = s.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!? "))
+        if ["hologram", "hologram mode", "blueprint", "show hologram", "show the hologram"].contains(bare) { return "" }
+        let prefixes = ["please ", "hey jarvis ", "ok jarvis ", "okay jarvis ", "jarvis ", "can you ", "could you ", "would you ", "show me ", "show ", "display ", "bring up ", "give me ", "visualize ", "visualise "]
+        let triggers = ["hologram of ", "hologram for ", "hologram about ", "hologram ", "hologram:", "blueprint of ", "blueprint for ", "blueprint ", "blueprint:"]
+        let articles = ["a ", "an ", "the "]
+        var changed = true
+        var rounds = 0
+        while changed && rounds < 24 {
+            changed = false
+            rounds += 1
+            let l = s.lowercased().trimmingCharacters(in: .whitespaces)
+            for p in prefixes where l.hasPrefix(p) { s = String(s.dropFirst(p.count)); changed = true; break }
+            if changed { continue }
+            for t in triggers where l.hasPrefix(t) { s = String(s.dropFirst(t.count)); changed = true; break }
+            if changed { continue }
+            for art in articles where l.hasPrefix(art) { s = String(s.dropFirst(art.count)); changed = true; break }
+        }
+        var out = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        out = out.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+        if ["hologram", "hologram mode", "mode", "blueprint", ""].contains(out.lowercased()) { return "" }
+        return out
+    }
+
+    static func isMeaningfulActivity(_ text: String) -> Bool {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.count >= 3 else { return false }
+        if isDesignRequest(clean) || isHologramRequest(clean) { return true }
+        let lower = clean.lowercased()
+        if lower.contains("new folder") || lower.contains("shift+n") || lower.contains("cmd+") || lower.contains("screenshot") { return true }
+        let set = Set(tokens(clean))
+        let actions: Set<String> = ["create", "creating", "made", "make", "making", "build", "building", "design", "designing", "open", "opening", "launch", "launching", "save", "saving", "download", "downloading", "install", "installing", "copy", "copying", "move", "moving", "rename", "renaming", "delete", "deleting", "type", "typing", "write", "writing", "send", "sending", "search", "searching", "find", "finding", "folder", "file", "document", "desktop", "app", "window", "browser", "website", "export", "exporting", "import", "importing", "upload", "uploading", "edit", "editing", "draft", "drafting", "plan", "planning", "email", "message"]
+        return !set.isDisjoint(with: actions)
     }
 
     struct Dimensions {
