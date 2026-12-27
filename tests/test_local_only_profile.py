@@ -11,7 +11,7 @@ from freefall.safety import egress
 from freefall.server.session import LiveStartError
 from test_firstrun import _session
 
-LOCAL_PLANNER = "ollama:qwen3-vl:2b-instruct"
+LOCAL_PLANNER = "ollama:qwen3.5:2b-q4_K_M"
 HOSTED_PLANNER = "openrouter:anthropic/claude-haiku-5.5"
 HOSTED_STT = "openai:gpt-4o-mini-transcribe"
 HOSTED_LIVE = "gemini-live:gemini-live-1"
