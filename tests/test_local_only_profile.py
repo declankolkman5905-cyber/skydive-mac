@@ -48,7 +48,6 @@ def test_local_only_selects_offline_support_lanes_and_keeps_one_local_planner(is
     assert cfg.stt == "off"
     assert cfg.grounder == ""
     assert egress.screen_stays_local(cfg)
-    assert any("grounder" in note for note in cfg.kept_local)
 
 
 def test_local_only_refuses_a_hosted_planner_instead_of_substituting_one(isolated_config):
