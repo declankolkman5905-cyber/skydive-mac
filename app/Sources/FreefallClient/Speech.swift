@@ -121,11 +121,11 @@ public final class OpenAISpeech: SpeechEngine {
     public static let endpoint = URL(string: "https://api.openai.com/v1/audio/speech")!
     public static let model = "gpt-4o-mini-tts"
     /// Supported by gpt-4o-mini-tts; legacy tts-1 models ignore this field.
-    public static let instructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Read only the supplied text in English; do not translate, paraphrase, or add words, stage directions, or dramatic pauses."
+    public static let britishInstructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Read only the supplied text in English; do not translate, paraphrase, or add words, stage directions, or dramatic pauses."
     public static let multilingualInstructions = "Read only the supplied text in its original language. Preserve the wording and pronunciation; do not translate, paraphrase, or add words. Use calm, warm, clear diction and natural, lightly brisk pacing, without dramatic pauses."
 
     public static func instructions(for language: String) -> String {
-        BritishButlerVoice.shouldUseBritishButler(for: language) ? instructions : multilingualInstructions
+        BritishButlerVoice.shouldUseBritishButler(for: language) ? britishInstructions : multilingualInstructions
     }
     /// 100 ms of PCM16 at 24 kHz: the first chunk played, and each after it.
     static let chunkBytes = 4_800
@@ -153,7 +153,7 @@ public final class OpenAISpeech: SpeechEngine {
     private var generation = 0
 
     public init(key: String, voice: String = SpeechSettings.defaultCloudVoice, rate: Double = 0.54,
-                instructions: String = OpenAISpeech.instructions, sink: PCMSink = VoicePlayer(),
+                instructions: String = OpenAISpeech.britishInstructions, sink: PCMSink = VoicePlayer(),
                 fallback: SpeechEngine? = nil, fetch: @escaping Fetch = OpenAISpeech.urlSessionFetch) {
         self.key = key
         self.voice = voice
