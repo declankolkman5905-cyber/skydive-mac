@@ -1,0 +1,34 @@
+name: holo-gremlin-upgrade-patch
+
+on:
+  push:
+    paths:
+      - .github/workflows/holo-gremlin-upgrade-patch.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/freecode-jarvis-extras
+      - name: Apply gremlin upgrade patch and verify
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .holo_patch_gremlin_upgrade.py
+          python3 tests/test_jarvis_hologram.py
+          python3 tests/test_jarvis_hologram_activity.py
+          python3 tests/test_jarvis_gremlin.py
+          python3 tests/test_jarvis_gremlin_upgrade.py
+          swiftc -parse app/Sources/FreefallClient/UI/HoloBlueprint.swift app/Sources/FreefallClient/UI/HoloEngine.swift app/Sources/FreefallClient/UI/HoloEngineActions.swift app/Sources/FreefallClient/UI/HoloEngineFurniture.swift app/Sources/FreefallClient/UI/HoloEngineRooms.swift app/Sources/FreefallClient/UI/HoloEngineFigures.swift app/Sources/FreefallClient/UI/HoloBlueprintView.swift app/Sources/FreefallClient/UI/HoloGremlin.swift app/Sources/FreefallClient/UI/HoloGremlinDriveView.swift app/Sources/FreefallClient/UI/HoloHud.swift app/Sources/FreefallClient/UI/HoloTimeline.swift app/Sources/FreefallClient/UI/HoloController.swift
+          swiftc -parse app/Tests/FreefallClientTests/HoloGremlinTests.swift
+          echo "swiftc -parse OK"
+          git rm .holo_patch_gremlin_upgrade.py .github/workflows/holo-gremlin-upgrade-patch.yml
+          git add -A
+          git commit -m "Wire gremlin drive upgrades into intent, engine and docs"
+          git push origin HEAD:feat/freecode-jarvis-extras
