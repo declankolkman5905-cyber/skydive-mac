@@ -60,7 +60,7 @@ public enum ModelChoice {
 
     /// The one default: the OpenRouter provider on its benchmark best overall
     /// (model_picks.json), the same as the brain's `Config.provider`.
-    public static let defaultProvider = "OpenRouter"
+    public static let defaultProvider = "Local"
     public static var defaultModel: String { preselectedModel(provider: defaultProvider) }
     public static var defaultSpec: String { BrainLaunch.spec(provider: defaultProvider, model: defaultModel) }
 
@@ -89,46 +89,23 @@ public enum ModelChoice {
     /// Providers with a key, in the Settings order.
     static var keyedProviders: [BrainLaunch.Provider] { BrainLaunch.providers.filter { $0.keyAccount != nil } }
 
-    /// The model a new user starts on (same rule as first_model.pick):
-    /// 1. Providers with a key whose benchmark best overall passed every
-    ///    safety check, cheapest per task first.
-    /// 2. The ChatGPT plan, when the Codex CLI is signed in with ChatGPT.
-    /// 3. Any other provider with a key, in the Settings order, unless its
-    ///    model failed a safety check in the benchmark (a Gemini key alone
-    ///    never makes Gemini 3.1 Flash Lite the default).
-    /// 4. Local (Ollama), when a vision model is already pulled.
-    /// 5. The Demo model: no key, no network, dry run only.
-    /// The disclosure names the chosen provider's company before anything is
-    /// sent (AppState.connect waits for that consent).
-    public static func firstWorking(keySaved: (String) -> Bool, chatgpt: ChatGPTPlan.SignIn,
-                                    ollamaModels: [String], picks: ModelPicks = .shared) -> (provider: String, model: String) {
-        let keyed = keyedProviders
-        let measured = picks.measuredSafeOrder(vendors: keyed.map(\.vendor))
-        for vendor in measured {
-            if let p = keyed.first(where: { $0.vendor == vendor }), let account = p.keyAccount, keySaved(account) {
-                return (p.name, preselectedModel(provider: p.name, picks: picks))
-            }
-        }
-        if chatgpt.usable { return (ChatGPTPlan.providerName, BrainLaunch.provider(named: ChatGPTPlan.providerName).defaultModel) }
-        for p in keyed where !measured.contains(p.vendor) {
-            let model = preselectedModel(provider: p.name, picks: picks)
-            if let account = p.keyAccount, keySaved(account), !picks.unsafe(model) { return (p.name, model) }
-        }
+    /// A fresh install uses the free local model if it is already installed.
+    /// Otherwise it stays in offline Demo mode until one is installed. API
+    /// keys and ChatGPT sign-in never trigger an automatic hosted selection.
+    public static func firstWorking(keySaved _: (String) -> Bool, chatgpt _: ChatGPTPlan.SignIn,
+                                    ollamaModels: [String], picks _: ModelPicks = .shared) -> (provider: String, model: String) {
         if let vision = visionModel(ollamaModels) { return ("Local", vision) }
         return ("Demo", BrainLaunch.provider(named: "Demo").defaultModel)
     }
 
-    /// Whether `firstWorking` could still find a better model once the slow
-    /// checks (Codex sign-in, Ollama's list) answer: anything below the ChatGPT plan.
-    public static func mayImprove(provider name: String, picks: ModelPicks = .shared) -> Bool {
-        let vendor = BrainLaunch.provider(named: name).vendor
-        if name == ChatGPTPlan.providerName { return false }
-        return !picks.measuredSafeOrder(vendors: keyedProviders.map(\.vendor)).contains(vendor)
+    /// Only Demo can improve after the local Ollama model list is checked.
+    public static func mayImprove(provider name: String, picks _: ModelPicks = .shared) -> Bool {
+        name == "Demo"
     }
 
+    /// Saving an API key never changes the provider automatically.
     public static func providerAfterSavingKey(current name: String, account: String) -> String? {
-        guard BrainLaunch.provider(named: name).scripted else { return nil }
-        return BrainLaunch.providers.first { $0.keyAccount == account }?.name
+        nil
     }
 
     /// Turning "Use my ChatGPT plan" off restores the provider from before,
