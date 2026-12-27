@@ -190,8 +190,8 @@ DRIVE_MAX_TURNS = 10
 
 @dataclass
 class Config:
-    provider: str = "openrouter:anthropic/claude-haiku-5.5"  # model_picks.json best overall
-    decider: str = "openai:gpt-6-luna"
+    provider: str = "ollama:qwen3.5:4b-q4_K_M"  # free local vision + reasoning model
+    decider: str = "local"
     dry_run: bool = True
 
     # capture
@@ -306,7 +306,7 @@ class Config:
     memory_hints: bool = False
     # Refuse hosted model/data lanes. Live mode is disabled unless its backend
     # is local; user-invoked web/MCP integrations remain separate network tools.
-    local_only: bool = False
+    local_only: bool = True
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
