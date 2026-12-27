@@ -105,10 +105,18 @@ def test_memory_index_cli_passes_the_explicit_obsidian_vault(tmp_path, monkeypat
 
     monkeypatch.setattr(memory, "collect", collect)
     monkeypatch.setattr(memory, "build_index", build_index)
-    result = main([
-        "memory", "--data-dir", str(tmp_path), "index",
-        "--include", "obsidian", "--obsidian-vault", str(vault),
-    ])
+    result = main(
+        [
+            "memory",
+            "--data-dir",
+            str(tmp_path),
+            "index",
+            "--include",
+            "obsidian",
+            "--obsidian-vault",
+            str(vault),
+        ]
+    )
     assert result == 0
     assert calls == [(("obsidian",), None, str(vault))]
     assert "obsidian: 1" in capsys.readouterr().out
