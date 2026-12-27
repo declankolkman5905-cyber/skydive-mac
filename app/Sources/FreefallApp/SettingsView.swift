@@ -422,6 +422,10 @@ struct SettingsView: View {
                 }
                 .disabled(!state.voiceOn)
                 .onChange(of: state.voiceEngine) { _, _ in state.voiceName = "" }
+                if state.voiceEngine == .system && BritishButlerVoice.shouldSuggestDownload {
+                    Text("For a richer British voice, download Daniel or Arthur (Enhanced or Premium) in System Settings → Accessibility → Spoken Content → System Voice → Manage Voices.")
+                        .font(T.callout).foregroundStyle(P.ink2)
+                }
                 Picker("Voice", selection: $state.voiceName) {
                     Text("Default").tag("")
                     if state.voiceEngine == .system {
@@ -448,7 +452,7 @@ struct SettingsView: View {
                 Text(state.voiceEngine == .system
                      ? "Spoken on this Mac: no key, nothing leaves your computer. The talk keys or Esc stop it at once."
                      : (KeychainStore.has(account: "OPENAI_API_KEY")
-                        ? "Each reply's text goes to OpenAI with your OpenAI key and plays as it streams. The talk keys or Esc stop it at once."
+                        ? "AI-generated cloud speech: each reply's text goes to OpenAI with your key and plays as it streams. The talk keys or Esc stop it at once."
                         : "Needs an OpenAI key (Settings > Models). Until then replies are spoken on this Mac."))
                     .font(T.callout).foregroundStyle(P.ink2)
             }
