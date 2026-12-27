@@ -4,7 +4,7 @@
 
 The goal is to make this Mac assistant a strong, dependable personal agent that runs locally and costs nothing per request. The target is **the useful agent experience people associate with a frontier model**: understanding complicated requests, planning, using tools, remembering context, checking results, and recovering from mistakes.
 
-This does not make a 4B local model identical to Claude Sonnet or Opus 5.6. Model weights, reasoning quality, context capacity and hardware still matter. The goal is to make ALFRED substantially more reliable at real tasks using a strong free local model, good tool selection, deliberate planning, and independent verification—without paid APIs or cloud inference.
+This does not make a 2B local model identical to Claude Sonnet or Opus 5.6. Model weights, reasoning quality, context capacity and hardware still matter. The goal is to make ALFRED substantially more reliable at real tasks using a strong free local model, good tool selection, deliberate planning, and independent verification—without paid APIs or cloud inference.
 
 ## The whole system, not one "brain" file
 
@@ -57,7 +57,7 @@ The profile should remain configurable so a future Mac with more unified memory 
 
 ## Strict local-only profile
 
-Set `local_only = true` in the trusted user config at `~/.config/freefall/config.toml` (or set `FREEFALL_LOCAL_ONLY=1`). Choose a loopback planner such as `provider = "ollama:qwen3.5:2b-q4_K_M"`. The working-directory `./freefall.toml` is deliberately not allowed to enable or disable this privacy setting.
+The strict `local_only = true` profile is the default in ALFRED. Keep a loopback planner such as `provider = "ollama:qwen3.5:2b-q4_K_M"`. The trusted user config may explicitly opt out, but the working-directory `./freefall.toml` cannot disable this protection.
 
 When enabled, the brain refuses hosted planner, decider and Live backends, including provider overrides from the owner app. It replaces a hosted safety decider with the offline checker, disables hosted speech-to-text, and turns off hosted pointer and screenshot-grounding helpers. Cloud Live mode is refused because the current Live backends are not an on-device voice-and-screen model. There is no silent cloud fallback.
 
@@ -69,7 +69,17 @@ Use Qwen3.5 2B Q4_K_M as the single local planner. Its Ollama build is multimoda
 
 The brain enables Qwen3.5 thinking by default, while leaving other Ollama models in their previous fast/no-thinking mode unless explicitly configured. The command parser already discards lines inside `<think>...</think>` and only dispatches the final answer, so scratch reasoning cannot accidentally execute draft actions.
 
-On an 8 GB Mac, context length and runtime memory are constraints. Keep the app's prompt compact, use one model at a time, and accept that long-context tasks are weaker than on larger hardware. A free 4B local model plus a better task loop can improve practical completion, but it cannot guarantee Opus/Sonnet 5.6-level raw reasoning.
+For the 8 GB Neo, keep Ollama at a 4,096-token context and one parallel request. On macOS, set and apply these once, then restart Ollama:
+
+```bash
+launchctl setenv OLLAMA_CONTEXT_LENGTH 4096
+launchctl setenv OLLAMA_NUM_PARALLEL 1
+launchctl setenv OLLAMA_NO_CLOUD 1
+```
+
+The planner requests at most 1,024 generated tokens per turn. Prompt history and accessibility rows are bounded; the task list and current screen remain the highest-priority context.
+
+On an 8 GB Mac, context length and runtime memory are constraints. Keep the app's prompt compact, use one model at a time, and accept that long-context tasks are weaker than on larger hardware. A free 2B local model plus a better task loop can improve practical completion, but it cannot guarantee Opus/Sonnet 5.6-level raw reasoning.
 
 ## Target brain design
 
