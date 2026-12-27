@@ -24,8 +24,9 @@ enum BritishButlerVoice {
     }
 
     private static func namePriority(_ name: String) -> Int {
-        let base = name.lowercased().split(separator: "(").first.map(String.init)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? name.lowercased()
+        let raw = name.lowercased()
+        let base = raw.components(separatedBy: "(").first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? raw
         switch base {
         case "daniel": return 0
         case "arthur": return 1
