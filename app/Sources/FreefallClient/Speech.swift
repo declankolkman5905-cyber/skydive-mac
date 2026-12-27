@@ -66,6 +66,9 @@ public enum Speech {
 public final class SystemSpeech: SpeechEngine {
     public let name = "system"
     public static var shouldSuggestBritishVoiceDownload: Bool { BritishButlerVoice.shouldSuggestDownload }
+    public static func usesBritishButler(for language: String) -> Bool {
+        BritishButlerVoice.shouldUseBritishButler(for: language)
+    }
     let synth = AVSpeechSynthesizer()
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
