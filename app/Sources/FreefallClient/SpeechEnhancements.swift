@@ -109,7 +109,7 @@ enum SpokenText {
             if !inFence { lines.append(line) }
         }
         guard !inFence || !lines.isEmpty else { return "" }
-        var text = lines.joined(separator: " ")
+        var text = lines.joined(separator: "\n")
         let tick = String(UnicodeScalar(96)!)
         text = replace(tick + "[^" + tick + "]*" + tick, in: text)
         text = replace(#"!?\[([^\]]+)\]\([^)]*\)"#, in: text, with: "$1")
