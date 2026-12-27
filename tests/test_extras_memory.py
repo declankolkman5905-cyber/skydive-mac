@@ -121,6 +121,7 @@ def test_memory_index_cli_passes_the_explicit_obsidian_vault(tmp_path, monkeypat
     assert calls == [(("obsidian",), None, str(vault))]
     assert "obsidian: 1" in capsys.readouterr().out
 
+
 def test_collect_notes_keeps_every_line_of_a_note(monkeypatch):
     # What Notes returns: one HTML <div> per line, with line breaks between them.
     body = "<div><b>Ideas | plans</b></div>\n<div>Buy milk &amp; eggs</div>\n<div><br></div>\n<div>Call Sam</div>\n"
