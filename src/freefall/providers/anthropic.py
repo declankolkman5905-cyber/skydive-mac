@@ -43,7 +43,8 @@ def output_budget(model: str, max_tokens: int) -> int:
     if "claude" not in model.lower():
         return max_tokens
     if _claude_56_effort(model):
-        return min(max(max_tokens, CLAUDE_56_MIN_OUTPUT), MAX_OUTPUT_CAP)
+        requested = max(max_tokens, CLAUDE_56_MIN_OUTPUT)
+        return min(max(requested, max_tokens + THINKING_HEADROOM), MAX_OUTPUT_CAP)
     m = CLAUDE_GENERATION.search(model)
     if m and int(m.group(1)) < 5:
         return max_tokens
