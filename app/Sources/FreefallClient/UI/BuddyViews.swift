@@ -34,7 +34,6 @@ struct PenguinBeakShape: Shape {
 }
 
 /// Source compatibility for clients that still refer to the old public shape.
-@available(*, deprecated, renamed: "PenguinShape")
 public typealias DropShape = PenguinShape
 
 /// Inner glyph: pause bars, check or "!".
