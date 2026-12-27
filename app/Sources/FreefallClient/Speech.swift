@@ -79,7 +79,7 @@ public final class SystemSpeech: SpeechEngine {
             ?? (BritishButlerVoice.shouldUseBritishButler(for: language) ? BritishButlerVoice.preferredVoice() : languageVoice)
         // AVSpeechUtterance's own scale: 0...1, default 0.5.
         let lo = Double(AVSpeechUtteranceMinimumSpeechRate), hi = Double(AVSpeechUtteranceMaximumSpeechRate)
-        self.rate = Float(lo + (hi - lo) * min(1, max(0, rate)))
+        self.rate = Float(lo + (hi - lo) * SpeechRate.normalized(rate))
     }
 
     /// The utterance `speak` plays for a line; nil for a blank one.
@@ -90,7 +90,7 @@ public final class SystemSpeech: SpeechEngine {
         u.voice = voice
         u.rate = rate
         u.preUtteranceDelay = 0
-        u.postUtteranceDelay = 0.08
+        u.postUtteranceDelay = 0.12
         return u
     }
 
@@ -101,12 +101,15 @@ public final class SystemSpeech: SpeechEngine {
 
     public func stop() { synth.stopSpeaking(at: .immediate) }
 
-    /// Installed voices for the Settings picker: (identifier, "Name (language)").
-    public static var voices: [(id: String, name: String)] {
+    /// Cache the picker labels: Settings can refresh its body frequently, but
+    /// macOS voice enumeration is not needed on every redraw.
+    private static let installedVoiceOptions: [(id: String, name: String)] =
         AVSpeechSynthesisVoice.speechVoices()
             .sorted { ($0.language, $0.name) < ($1.language, $1.name) }
             .map { ($0.identifier, "\($0.name) (\($0.language))") }
-    }
+
+    /// Installed voices for the Settings picker: (identifier, "Name (language)").
+    public static var voices: [(id: String, name: String)] { installedVoiceOptions }
 }
 
 // MARK: - Cloud (OpenAI), streamed
@@ -162,7 +165,7 @@ public final class OpenAISpeech: SpeechEngine {
         self.voice = voice
         self.requestInstructions = instructions
         // 0.5 -> 1x; 0 -> 0.5x; 1 -> 2x (the API takes 0.25...4).
-        self.speed = pow(2, (min(1, max(0, rate)) - 0.5) * 2)
+        self.speed = SpeechRate.cloudSpeed(rate)
         self.sink = sink
         self.fallback = fallback
         self.fetch = fetch
@@ -255,6 +258,16 @@ public final class OpenAISpeech: SpeechEngine {
                 if even > 0 {
                     guard play(pending.prefix(even), gen) else { return }
                     played = true
+                }
+                // A successful HTTP response can still contain no usable PCM.
+                // Do not leave the user with silence: use the free local voice.
+                if !played {
+                    if fallback != nil {
+                        onError?("cloud voice returned no audio; using the on-device voice")
+                        fallback?.speak(text)
+                    } else {
+                        onError?("cloud voice returned no audio")
+                    }
                 }
             } catch {
                 guard current(gen) else { return }

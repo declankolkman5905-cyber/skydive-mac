@@ -215,6 +215,13 @@ final class FakeSink: PCMSink {
         #expect(SpokenText.clean(code) == "Before After")
         #expect(SpokenText.clean("Keep this (sighs) and [door opens].") == "Keep this and.")
         #expect(SpokenText.clean("See https://example.com/docs. Next, continue.") == "See. Next, continue.")
+        #expect(SpokenText.clean("Email help@example.com or visit freefall.app/docs.") == "Email or visit.")
+        #expect(SpokenText.clean("Read <https://example.com/guide> now. [speaking softly]This matters.") == "Read now. This matters.")
+        let longReply = String(repeating: "Useful detail. ", count: 150)
+        let shortened = SpokenText.clean(longReply)
+        #expect(shortened.count <= SpokenText.maxCharacters)
+        #expect(shortened.hasPrefix("Useful detail."))
+        #expect(shortened.hasSuffix("More details are on screen."))
         let table = "| Name | Status |\n| --- | --- |\n| Site | Protected |\n| Login | Secure |\n| Backup | Current |\n| Alert | Sent |"
         #expect(SpokenText.clean(table) == "Name, Status Site, Protected Login, Secure More details are on screen.")
     }
@@ -360,6 +367,46 @@ final class FakeSink: PCMSink {
         #expect((body["instructions"] as? String)?.contains("dry wit understated") == true)
         let french = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai, language: "fr"), openAIKey: { "k" }) as? OpenAISpeech)
         #expect(french.requestInstructions == OpenAISpeech.multilingualInstructions)
+    }
+
+    @Test func speechRatesAreFiniteAndClampedForBothEngines() {
+        #expect(SpeechRate.normalized(-1) == 0)
+        #expect(SpeechRate.normalized(2) == 1)
+        #expect(SpeechRate.normalized(Double.nan) == SpeechRate.defaultValue)
+        #expect(SpeechRate.normalized(Double.infinity) == SpeechRate.defaultValue)
+        #expect(SystemSpeech(rate: Double.nan).rate.isFinite)
+        #expect(OpenAISpeech(key: "k", rate: Double.nan, sink: FakeSink()).speed.isFinite)
+    }
+
+    @Test func successfulCloudResponseWithoutPlayableAudioUsesTheLocalVoice() async {
+        let fallback = FakeSpeech()
+        let errors = Box<[String]>([])
+        let tts = OpenAISpeech(key: "k", sink: FakeSink(), fallback: fallback, fetch: { _ in
+            AsyncThrowingStream { $0.finish() }
+        })
+        tts.onError = { errors.value.append($0) }
+        tts.speak("hello")
+        await waitUntil { !fallback.spoken.isEmpty }
+        #expect(fallback.spoken == ["hello"])
+        #expect(errors.value.first?.contains("no audio") == true)
+    }
+
+    @Test func cloudFailureAfterPlaybackNeverDuplicatesTheLineLocally() async {
+        let fallback = FakeSpeech()
+        let sink = FakeSink()
+        let errors = Box<[String]>([])
+        let chunk = Data(repeating: 1, count: OpenAISpeech.chunkBytes)
+        let tts = OpenAISpeech(key: "k", sink: sink, fallback: fallback, fetch: { _ in
+            AsyncThrowingStream { continuation in
+                continuation.yield(chunk)
+                continuation.finish(throwing: OpenAISpeech.FetchError.status(503))
+            }
+        })
+        tts.onError = { errors.value.append($0) }
+        tts.speak("hello")
+        await waitUntil { !errors.value.isEmpty }
+        #expect(sink.chunks == [chunk])
+        #expect(fallback.spoken.isEmpty)
     }
 
     @Test func cloudVoiceStreamsAndStartsOnTheFirstChunk() async throws {

@@ -1,6 +1,20 @@
 import AVFoundation
 import Foundation
 
+/// Keeps corrupt or out-of-range preferences from creating invalid audio rates.
+enum SpeechRate {
+    static let defaultValue = 0.54
+
+    static func normalized(_ rate: Double) -> Double {
+        guard rate.isFinite else { return defaultValue }
+        return min(1, max(0, rate))
+    }
+
+    static func cloudSpeed(_ rate: Double) -> Double {
+        pow(2, (normalized(rate) - 0.5) * 2)
+    }
+}
+
 enum ButlerVoiceQuality: Int, Equatable {
     case standard = 0
     case enhanced = 1
@@ -90,7 +104,7 @@ enum SpokenText {
 
     /// Strip a URL token but retain punctuation that belongs to the sentence.
     private static func removeURLs(_ text: String) -> String {
-        let pattern = #"(?i)\b(?:https?://|www\.)[^\s<>()]+"#
+        let pattern = #"(?i)\b(?:(?:https?://|www\.)[^\s<>()]+|(?:[a-z0-9-]+\.)+(?:com|org|net|io|ai|dev|app|co|edu|gov|uk|us|info|biz|me|tech|xyz)(?:/[^\s<>()]*)?)"#
         guard let expression = try? NSRegularExpression(pattern: pattern) else { return text }
         let source = text as NSString
         var result = text
@@ -106,6 +120,20 @@ enum SpokenText {
         }
         // A removed URL may follow punctuation used only to introduce it.
         return replace(#"[:;,]\s*([.!?])"#, in: result, with: "$1")
+    }
+
+    static let maxCharacters = 1_200
+    private static let lengthNotice = " More details are on screen."
+
+    private static func limitLength(_ text: String) -> String {
+        guard text.count > maxCharacters else { return text }
+        let contentLimit = maxCharacters - lengthNotice.count
+        let prefix = String(text.prefix(contentLimit))
+        let sentenceEnds = [". ", "? ", "! "]
+            .compactMap { prefix.range(of: $0, options: .backwards)?.upperBound }
+        let end = sentenceEnds.max() ?? prefix.lastIndex(of: " ") ?? prefix.endIndex
+        let useful = prefix[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+        return useful + lengthNotice
     }
 
     static func clean(_ source: String) -> String {
@@ -126,10 +154,12 @@ enum SpokenText {
         text = replace(tick + "[^" + tick + "]*" + tick, in: text)
         text = replace(#"!?\[([^\]]*)\]\([^)]*\)"#, in: text, with: "$1")
         text = replace(#"\[([^\]]+)\]\[[^\]]*\]"#, in: text, with: "$1")
+        text = replace(#"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#, in: text)
         text = removeURLs(text)
+        text = replace(#"<\s*>"#, in: text)
         text = replace(#"</?[A-Za-z][^>]*>"#, in: text)
-        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|door (?:opens?|closes?)|footsteps|knocking|phone rings|applause|music|sound effects?)\]"#, in: text)
-        text = replace(#"(?i)\((?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat)[^)]*\)"#, in: text)
+        text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|door (?:opens?|closes?)|footsteps|knocking|phone rings|applause|music|sound effects?|speaking (?:softly|quietly|loudly)|voice (?:drops|rises|softens)|brief pause|long pause|silence|beat)\]"#, in: text)
+        text = replace(#"(?i)\((?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|speaking (?:softly|quietly|loudly)|voice (?:drops|rises|softens)|brief pause|long pause)[^)]*\)"#, in: text)
         text = replace(#"(?i)\*(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?)[^*]*\*"#, in: text)
         text = replace(#"(?m)^[ \t]*#{1,6}[ \t]*"#, in: text)
         text = replace(#"(?m)^[ \t]*>[ \t]?"#, in: text)
@@ -167,6 +197,6 @@ enum SpokenText {
         text = replace(#"([!?.,;:])[!?.,;:]+"#, in: text, with: "$1")
         text = replace(#"\s+([,.!?;:])"#, in: text, with: "$1")
         if skipped { text += " More details are on screen." }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return limitLength(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
