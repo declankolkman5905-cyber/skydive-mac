@@ -4,7 +4,7 @@
 
 The goal is to make this Mac assistant a strong, dependable personal agent that runs locally and costs nothing per request. The target is **the useful agent experience people associate with a frontier model**: understanding complicated requests, planning, using tools, remembering context, checking results, and recovering from mistakes.
 
-This does not turn a small local model into Claude Opus 5.6. Model weights, reasoning quality, context capacity and hardware still matter. The design instead combines the best local model the Mac can run with specialised components around it. Better orchestration can greatly improve task completion; it cannot manufacture frontier-model intelligence from insufficient hardware.
+This does not make a 4B local model identical to Claude Sonnet or Opus 5.6. Model weights, reasoning quality, context capacity and hardware still matter. The goal is to make ALFRED substantially more reliable at real tasks using a strong free local model, good tool selection, deliberate planning, and independent verification—without paid APIs or cloud inference.
 
 ## The whole system, not one "brain" file
 
@@ -47,29 +47,30 @@ The Python brain is not separate from the Mac app: it plans, but the native Mac 
 
 The first development target is the MacBook Neo with 8 GB unified memory. Treat this as a constrained local-inference device, not a workstation. Model weights, the context cache, screenshots, macOS and the rest of the app all compete for the same memory.
 
-- Start with exactly one local vision model: Qwen3-VL 2B Instruct, about 1.9 GB. Keep 4B (about 3.3 GB) as a replacement candidate only if testing shows 2B is not capable enough; do not install both by default. A model's disk download size is not its full runtime memory requirement.
+- Start with exactly one local multimodal reasoning model: Qwen3.5 4B Q4_K_M, about 3.3 GB. It supports text, image input, tools, and built-in thinking. Do not install a second text or vision model by default. A model's disk download size is not its full runtime memory requirement.
 - Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
 - Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
 - Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
-- The **brain's total model download budget is strictly under 15 GB**, not a target. Start with about 1.9 GB for the single 2B vision model. Do not add separate text, embedding, speech or second vision models by default. Model downloads are never automatic. Count every model weight and model cache used by the brain against the 15 GB limit; remove an old model before replacing it. This is a limit for AI model files, not permission to fill 15 GB, and disk capacity does not increase unified memory.
+- The **brain's total model download budget is strictly under 15 GB**, not a target. Start with about 3.3 GB for the single Qwen3.5 4B Q4_K_M model. Do not add separate text, embedding, speech or second vision models by default. Model downloads are never automatic. Count every model weight and model cache used by the brain against the 15 GB limit; remove old weights when replacing models. Disk capacity does not increase unified memory.
 
 The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
 
 ## Strict local-only profile
 
-Set `local_only = true` in the trusted user config at `~/.config/freefall/config.toml` (or set `FREEFALL_LOCAL_ONLY=1`). Choose a loopback planner such as `provider = "ollama:qwen3-vl:2b-instruct"`. The working-directory `./freefall.toml` is deliberately not allowed to enable or disable this privacy setting.
+Set `local_only = true` in the trusted user config at `~/.config/freefall/config.toml` (or set `FREEFALL_LOCAL_ONLY=1`). Choose a loopback planner such as `provider = "ollama:qwen3.5:4b-q4_K_M"`. The working-directory `./freefall.toml` is deliberately not allowed to enable or disable this privacy setting.
 
 When enabled, the brain refuses hosted planner, decider and Live backends, including provider overrides from the owner app. It replaces a hosted safety decider with the offline checker, disables hosted speech-to-text, and turns off hosted pointer and screenshot-grounding helpers. Cloud Live mode is refused because the current Live backends are not an on-device voice-and-screen model. There is no silent cloud fallback.
 
 This is a model-data privacy fence, not a system-wide network firewall: a user-invoked web search, remote MCP integration, app sign-in, software update or other external tool may still make its own network request. Review those tools separately and do not send private content through them when you need it to stay on the Mac.
 
-## Frontier reasoning without a local model download
+## Free local reasoning profile
 
-A small local model cannot reproduce Opus-class reasoning just by adding orchestration. For work that genuinely needs that level of model capability, use Anthropic's hosted Claude Opus 5.6 through the existing Anthropic provider (`anthropic:claude-opus-5-6`); Sonnet 5.6 is the lower-cost everyday option (`anthropic:claude-sonnet-5-6`). The app's Settings > Models provider picker and editable model field already support this route, and the Anthropic adapter accepts screenshots.
+Use Qwen3.5 4B Q4_K_M as the single local planner. Its Ollama build is multimodal (text and images), supports tool use and includes a built-in thinking mode. The Ollama quantization is about 3.3 GB and uses the Apache 2.0 license. The model is downloaded once by the user; it does not need an API key or paid inference service.
 
-The Anthropic adapter sets Opus 5.6 to **high effort** and Sonnet 5.6 to **medium effort**. It allocates 16,000 output tokens by default, adds 2,048 tokens of headroom for larger requested replies, and respects the API's 128,000-token maximum. Effort is Anthropic's current reasoning-depth control for these models; thinking tokens count toward the message output limit.
+The brain enables Qwen3.5 thinking by default, while leaving other Ollama models in their previous fast/no-thinking mode unless explicitly configured. The command parser already discards lines inside `<think>...</think>` and only dispatches the final answer, so scratch reasoning cannot accidentally execute draft actions.
 
-This is an explicit cloud mode, not a free upgrade to the local model: requests incur Anthropic API usage, and screen images plus task context leave the Mac. Higher effort can increase cost. Strict local-only mode must continue refusing it. Keep the local default at one Qwen3-VL 2B download, and keep all local model weights/caches under the 15 GB ceiling. This split gives ALFRED access to Claude 5.6 model reasoning when chosen without bloating the Mac's downloads or pretending the 2B model is equivalent.
+On an 8 GB Mac, context length and runtime memory are constraints. Keep the app's prompt compact, use one model at a time, and accept that long-context tasks are weaker than on larger hardware. A free 4B local model plus a better task loop can improve practical completion, but it cannot guarantee Opus/Sonnet 5.6-level raw reasoning.
+
 ## Target brain design
 
 ### 1. Local capability router
