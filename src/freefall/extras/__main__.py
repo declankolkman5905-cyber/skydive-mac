@@ -143,10 +143,10 @@ def cmd_memory(args: argparse.Namespace) -> int:
             return 0
         if action == "index":
             include = tuple(part.strip() for part in args.include.split(",") if part.strip())
-            unknown = set(include) - {"documents", "notes", "mail", "safari"}
+            unknown = set(include) - {"documents", "notes", "mail", "safari", "obsidian"}
             if unknown:
                 raise ValueError(f"unknown memory source: {', '.join(sorted(unknown))}")
-            docs = memory.collect(include, docs_root=args.docs_root)
+            docs = memory.collect(include, docs_root=args.docs_root, obsidian_vault=args.obsidian_vault)
             if not docs:
                 raise ValueError("no text was found to index")
             index = memory.build_index(docs, model=args.model, base_url=args.base_url, data_dir=folder)
@@ -394,9 +394,10 @@ def build_parser() -> argparse.ArgumentParser:
     mem.add_argument("--data-dir")
     mem.add_argument("--json", action="store_true")
     ms = mem.add_subparsers(dest="memory_cmd")
-    mi = ms.add_parser("index", help="index Documents, Notes, Mail and Safari")
+    mi = ms.add_parser("index", help="index local Documents, Notes, Mail, Safari and an optional Obsidian vault")
     mi.add_argument("--include", default="documents,notes,mail,safari")
     mi.add_argument("--docs-root", help="folder for Documents (default ~/Documents)")
+    mi.add_argument("--obsidian-vault", help="explicit path to an Obsidian vault; indexed only when --include contains obsidian")
     mi.add_argument("--model", default=ollama.DEFAULT_EMBED_MODEL)
     mi.add_argument("--base-url", help="local Ollama URL (localhost only)")
     ms.add_parser("status", help="show what the index holds")
