@@ -1,6 +1,9 @@
-"""The default model is the benchmark's best for the first provider that works
-on this computer, read from model_picks.json, with the same rule in the app
-and the brain. A model that failed a safety check is never a default."""
+"""Fresh installs choose one local model and never auto-select paid providers.
+
+The app and brain must agree on the free local model even when API keys or a
+ChatGPT CLI sign-in are available. Benchmark results still describe optional
+hosted providers but do not determine the default route.
+"""
 
 from __future__ import annotations
 
@@ -125,10 +128,12 @@ def no_keys(monkeypatch):
 
 
 def test_a_brain_started_without_a_provider_never_picks_a_company(no_keys, empty_config, monkeypatch, capsys):
-    """The Windows client starts `serve` with no --provider and has no consent
-    step yet: an OpenAI key, a ChatGPT sign-in or a pulled Ollama model must
-    not move the brain to that company. It stays on the default and says the
-    default's key is missing."""
+    """A client started with no provider must stay on the local default.
+
+    A saved OpenAI key or ChatGPT sign-in must not reroute screen data to a
+    hosted service. The local model is selected even when it has not yet
+    been downloaded; doctor guidance explains the user-controlled pull.
+    """
     from freefall import accounts, server
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")

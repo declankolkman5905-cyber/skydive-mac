@@ -53,10 +53,7 @@ public enum ModelChoice {
                      note: why + (p.scripted ? "" : " Paste it in Settings > Models, or pick another model."))
     }
 
-    /// Saving a key while the Demo model is selected selects that key's
-    /// provider: Demo never silently stays on after the user set up a real
-    /// model. Any other selection is the user's own choice and is kept.
-    // MARK: - The benchmark's best for the first provider that works
+    // MARK: - Local-first default model
 
     /// Local Ollama is the default: one model, no API key and no paid requests.
     /// Hosted providers remain available only after an explicit user choice.
@@ -109,8 +106,8 @@ public enum ModelChoice {
         return nil
     }
 
-    /// Turning "Use my ChatGPT plan" off restores the provider from before,
-    /// but never the Demo model (the user already chose a real one).
+    /// Turning an explicitly selected ChatGPT plan off restores the previous
+    /// provider, or the free local default if there was no real previous choice.
     public static func providerAfterChatGPTOff(previous: String?) -> String {
         guard let previous, BrainLaunch.providers.contains(where: { $0.name == previous }),
               !BrainLaunch.provider(named: previous).scripted, previous != ChatGPTPlan.providerName
