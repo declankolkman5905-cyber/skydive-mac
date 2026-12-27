@@ -202,15 +202,15 @@ final class FakeSink: PCMSink {
     }
 
     @Test func spokenTextRemovesMarkdownLinksCodeAndStageDirectionsAndShortensLists() {
-        let source = "## Good day!!!\\nSee [the guide](https://example.com/guide).\\n" +
-            "[laughs] Please **continue**.\\n- First item\\n- Second item\\n- Third item\\n- Fourth item"
+        let source = "## Good day!!!\nSee [the guide](https://example.com/guide).\n" +
+            "[laughs] Please **continue**.\n- First item\n- Second item\n- Third item\n- Fourth item"
         #expect(SpokenText.clean(source) == "Good day! See the guide. Please continue. First item Second item Third item More details are on screen.")
-        let code = "Before\\n" + String(repeating: Character(UnicodeScalar(96)!), count: 3) + "swift\\nprint(1)\\n" +
-            String(repeating: Character(UnicodeScalar(96)!), count: 3) + "\\nAfter"
+        let code = "Before\n" + String(repeating: Character(UnicodeScalar(96)!), count: 3) + "swift\nprint(1)\n" +
+            String(repeating: Character(UnicodeScalar(96)!), count: 3) + "\nAfter"
         #expect(SpokenText.clean(code) == "Before After")
     }
 
-    @MainActor @Test func sayLinesAreSpokenInDryRunAndBackgroundWithoutACloudKey() {
+    @MainActor @Test func sayLinesAreSpokenInDryRunAndBackgroundWithoutACloudKey() throws {
         for mode: InputMode in [.dryRun, .background, .guide] {
             var cfg = SessionConfig()
             cfg.mode = mode
