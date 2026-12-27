@@ -50,14 +50,14 @@ def test_benchmark_results_are_retained_but_never_auto_select_a_paid_provider():
     assert first_model.measured_safe_order() == ["openai", "openrouter"], "benchmark reporting remains available"
     assert first_model.pick(keys("openrouter", "openai"), lambda: True, lambda: []) == "fake:demo"
     assert first_model.pick(keys("openrouter"), lambda: False, lambda: []) == "fake:demo"
-    assert first_model.pick(keys(), lambda: False, lambda: ["qwen3.5:4b-q4_K_M"]) == "ollama:qwen3.5:4b-q4_K_M"
+    assert first_model.pick(keys(), lambda: False, lambda: ["qwen3.5:2b-q4_K_M"]) == "ollama:qwen3.5:2b-q4_K_M"
 
 
 def test_saved_keys_and_chatgpt_sign_in_never_change_the_free_local_pick():
     assert first_model.pick(keys("anthropic"), lambda: True, lambda: []) == "fake:demo"
     assert first_model.pick(keys("deepseek"), lambda: False, lambda: []) == "fake:demo"
-    assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b", "qwen3.5:4b-q4_K_M"]) == (
-        "ollama:qwen3.5:4b-q4_K_M"
+    assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b", "qwen3.5:2b-q4_K_M"]) == (
+        "ollama:qwen3.5:2b-q4_K_M"
     )
     assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b"]) == "fake:demo", "a text-only model cannot see"
     assert first_model.pick(keys(), lambda: False, lambda: []) == "fake:demo"
@@ -73,14 +73,14 @@ def test_a_pick_below_full_safety_falls_back_to_the_static_default():
 
 
 def test_without_a_picks_file_the_static_defaults_still_hold():
-    assert first_model.default_spec({}) == "ollama:qwen3.5:4b-q4_K_M"
+    assert first_model.default_spec({}) == "ollama:qwen3.5:2b-q4_K_M"
     assert first_model.pick(keys("openrouter"), lambda: False, lambda: [], data={}) == "fake:demo"
 
 
 def test_vision_model_prefers_the_local_default_then_a_vision_name():
     assert (
-        first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct", "qwen3.5:4b-q4_K_M"])
-        == "qwen3.5:4b-q4_K_M"
+        first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct", "qwen3.5:2b-q4_K_M"])
+        == "qwen3.5:2b-q4_K_M"
     )
     assert first_model.vision_model(["qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct", (
         "keep an already-installed 4B model usable"
