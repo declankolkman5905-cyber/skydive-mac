@@ -167,7 +167,7 @@ struct SettingsView: View {
             Toggle(isOn: $state.autoStartBrain) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Start the brain automatically")
-                    Text("When nothing answers at a local brain URL, Freefall starts one with your model and keys.")
+                    Text("Starts the local Qwen3.5 brain when installed; otherwise the app stays in offline Demo mode.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
@@ -178,14 +178,19 @@ struct SettingsView: View {
                         state.model = ModelChoice.preselectedModel(provider: name)
                         state.brainSettingsChanged()
                     })) {
-                        ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
+                        ForEach(BrainLaunch.providers.filter { $0.name == "Local" || $0.name == "Demo" }, id: \.name) { Text($0.name).tag($0.name) }
                     }.labelsHidden().frame(width: 110)
-                    TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
-                        .onSubmit { state.brainSettingsChanged() }
+                    Text(state.model).font(T.mono).foregroundStyle(P.ink2).frame(width: 130, alignment: .leading)
                 }
             }
-            ModelPicksNote(provider: state.provider, model: state.model)
-            ChatGPTPlanRow(state: state)
+            if state.provider == "Local" {
+                Text(BrainLaunch.localPullHint(model: state.model)).font(T.callout).foregroundStyle(P.ink2)
+            } else {
+                Text("Offline Demo: no model, no API key, no network. It shows a plan but does not click or type.")
+                    .font(T.callout).foregroundStyle(P.ink2)
+            }
+            Text("Free local profile. ALFRED does not use paid model APIs or send screenshots to a cloud model.")
+                .font(T.callout).foregroundStyle(P.ink2)
         }
     }
 
@@ -204,35 +209,13 @@ struct SettingsView: View {
         }
     }
 
-    @ViewState var keyDraft = KeychainDraft()
-    @ViewState var keyAccount = "OPENAI_API_KEY"
-
     var models: some View {
         Form {
             brainSection
-            Section(header: FormHeader("API keys")) {
-                Picker("Key", selection: $keyAccount) {
-                    ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
-                }
-                .onChange(of: keyAccount) { _, _ in
-                    keyDraft = KeychainDraft()
-                }
-                if KeychainStore.has(account: keyAccount) && !keyDraft.replacing {
-                    LabeledContent("Saved in Keychain") {
-                        Button("Replace") { keyDraft.beginReplacement() }
-                    }
-                } else {
-                    HStack {
-                        SecureField("Paste the key", text: $keyDraft.value)
-                        Button("Save") {
-                            if keyDraft.save(using: { KeychainStore.save($0, account: keyAccount) }) {
-                                state.keySaved(account: keyAccount)
-                            }
-                        }.disabled(!keyDraft.canSave)
-                    }
-                }
-                if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Freefall hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
+            Section(header: FormHeader("Free local profile")) {
+                Text("No API key, subscription or cloud model is used. The Local option runs Qwen3.5 2B on this Mac; Demo stays offline and does not act.")
+                    .font(T.callout).foregroundStyle(P.ink2)
+                Text("Only one small local model is selected automatically. The model download budget stays under 15 GB; ALFRED never downloads a model in the background.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }
