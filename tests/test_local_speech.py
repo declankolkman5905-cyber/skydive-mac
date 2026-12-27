@@ -289,5 +289,14 @@ def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_
     assert "prompt" not in automatic.form()
 
     config = Config(stt="groq:whisper-large-v3-turbo")
-    config.base_urls["groq"] = "https://api.groq.com/openai/v1"
+    assert config.base_url("groq") == "https://api.groq.com/openai/v1"
     assert isinstance(make_stt(config.stt, config), GroqTranscription)
+
+
+def test_groq_uses_standard_key_env_but_is_not_the_default_speech_provider(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    config = Config()
+    assert config.stt == "openai:gpt-4o-mini-transcribe"
+    assert config.api_key("groq") == "test-groq-key"
+    assert config.api_key_source("groq") == "GROQ_API_KEY"
+    assert config.base_url("groq") == "https://api.groq.com/openai/v1"
