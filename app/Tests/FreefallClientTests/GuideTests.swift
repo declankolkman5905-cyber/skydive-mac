@@ -180,6 +180,36 @@ final class FakeSink: PCMSink {
 
     func sayEnvelope(_ text: String) -> Envelope { Envelope(type: EventType.say, ts: 0, data: ["text": .string(text)]) }
 
+    @Test func britishVoicePreferenceUsesQualityGenderAndVoiceTraits() {
+        let candidates = [
+            ButlerVoiceCandidate(identifier: "daniel-standard", name: "Daniel", language: "en-GB", quality: .standard, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "arthur-enhanced", name: "Arthur", language: "en-GB", quality: .enhanced, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "oliver-premium", name: "Oliver", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "daniel-premium", name: "Daniel", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "female", name: "Eleanor", language: "en-GB", quality: .premium, isMale: false, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "us-male", name: "Alex", language: "en-US", quality: .premium, isMale: true, isNovelty: false, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "novelty", name: "Novelty", language: "en-GB", quality: .premium, isMale: true, isNovelty: true, isPersonal: false),
+            ButlerVoiceCandidate(identifier: "personal", name: "Personal", language: "en-GB", quality: .premium, isMale: true, isNovelty: false, isPersonal: true),
+        ]
+        #expect(BritishButlerVoice.preferredIdentifier(in: candidates) == "daniel-premium")
+        #expect(!BritishButlerVoice.shouldSuggestDownload(in: candidates))
+    }
+
+    @Test func standardBritishVoiceShowsDownloadHintOnlyWhenNoUpgradeIsInstalled() {
+        let standard = [ButlerVoiceCandidate(identifier: "daniel", name: "Daniel", language: "en-GB", quality: .standard, isMale: true, isNovelty: false, isPersonal: false)]
+        #expect(BritishButlerVoice.shouldSuggestDownload(in: standard))
+        #expect(!BritishButlerVoice.shouldSuggestDownload(in: []))
+    }
+
+    @Test func spokenTextRemovesMarkdownLinksCodeAndStageDirectionsAndShortensLists() {
+        let source = "## Good day!!!\\nSee [the guide](https://example.com/guide).\\n" +
+            "[laughs] Please **continue**.\\n- First item\\n- Second item\\n- Third item\\n- Fourth item"
+        #expect(SpokenText.clean(source) == "Good day! See the guide. Please continue. First item Second item Third item More details are on screen.")
+        let code = "Before\\n" + String(repeating: Character(UnicodeScalar(96)!), count: 3) + "swift\\nprint(1)\\n" +
+            String(repeating: Character(UnicodeScalar(96)!), count: 3) + "\\nAfter"
+        #expect(SpokenText.clean(code) == "Before After")
+    }
+
     @MainActor @Test func sayLinesAreSpokenInDryRunAndBackgroundWithoutACloudKey() {
         for mode: InputMode in [.dryRun, .background, .guide] {
             var cfg = SessionConfig()
@@ -204,10 +234,14 @@ final class FakeSink: PCMSink {
         #expect(Speech.make(SpeechSettings(enabled: false), openAIKey: { "k" }) == nil)
         #expect(Speech.make(SpeechSettings(), openAIKey: { "k" }) == nil)
         #expect(!SpeechSettings().enabled)
+        #expect(SpeechSettings().engine == .system)
+        #expect(SpeechSettings().rate == 0.54)
         // Turned on: the on-device voice, or the cloud voice with a key.
         #expect(Speech.make(SpeechSettings(enabled: true), openAIKey: { "k" }) is SystemSpeech)
         #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai), openAIKey: { "  " }) is SystemSpeech)
         #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai, voice: "nova"), openAIKey: { "k" }) is OpenAISpeech)
+        let defaultCloud = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai), openAIKey: { "k" }) as? OpenAISpeech)
+        #expect(defaultCloud.voice == "onyx")
         // freefall-client and other configs without speech stay silent.
         #expect(ClientSession(config: SessionConfig()).speaker == nil)
     }
@@ -219,6 +253,43 @@ final class FakeSink: PCMSink {
         s.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": "fake:x"]))
         s.handle(sayEnvelope("live talks itself"))
         #expect(fake.spoken.isEmpty)
+    }
+
+    @MainActor @Test func fakeDemoLiveAudioPlaysOnceWithoutLocalTextToSpeech() {
+        var config = SessionConfig()
+        config.speakLive = true
+        config.speech = SpeechSettings(enabled: true)
+        let session = ClientSession(config: config)
+        let audio = FakeSink()
+        let speech = FakeSpeech()
+        session.voice = audio
+        session.speaker = speech
+        session.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": "fake:demo"]))
+        let pcm = Data(repeating: 7, count: 4_800)
+        session.receiveLiveMedia(MediaFrame(kind: .voice, ts: 0, seq: 1, payload: pcm))
+        session.handle(Envelope(type: EventType.liveTranscript, ts: 0,
+                                data: ["role": .string("assistant"), "text": .string("Live has spoken." )]))
+        session.handle(sayEnvelope("Do not read the Live response again."))
+        #expect(audio.chunks == [pcm])
+        #expect(speech.spoken.isEmpty)
+    }
+
+    @MainActor @Test func cloudLiveDoesNotUseLocalOrLiveAudioWhenLiveSpeechIsOff() {
+        var config = SessionConfig()
+        config.speakLive = false
+        config.speech = SpeechSettings(enabled: true)
+        let session = ClientSession(config: config)
+        let audio = FakeSink()
+        let speech = FakeSpeech()
+        session.voice = audio
+        session.speaker = speech
+        session.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": "openai-live"]))
+        session.receiveLiveMedia(MediaFrame(kind: .voice, ts: 0, seq: 1, payload: Data(repeating: 1, count: 4_800)))
+        session.handle(Envelope(type: EventType.liveTranscript, ts: 0,
+                                data: ["role": .string("assistant"), "text": .string("Visible only." )]))
+        session.handle(sayEnvelope("Remain silent."))
+        #expect(audio.chunks.isEmpty)
+        #expect(speech.spoken.isEmpty)
     }
 
     // MARK: Cloud voice, streamed
@@ -271,6 +342,15 @@ final class FakeSink: PCMSink {
         Thread(block: body).start()
     }
 
+    @Test func cloudSpeechCleansTextAndUsesTheButlerInstructionAndDefaultVoice() throws {
+        let tts = OpenAISpeech(key: "sk-test", sink: FakeSink())
+        let request = tts.request(for: "**Good day**. [Guide](https://example.com).")
+        let body = try #require(JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
+        #expect(body["input"] as? String == "Good day. Guide.")
+        #expect(body["voice"] as? String == "onyx")
+        #expect((body["instructions"] as? String)?.contains("dry wit understated") == true)
+    }
+
     @Test func cloudVoiceStreamsAndStartsOnTheFirstChunk() async throws {
         let sink = FakeSink()
         let reqs = Box<[URLRequest]>([])
@@ -290,6 +370,7 @@ final class FakeSink: PCMSink {
         #expect(body?["model"] as? String == OpenAISpeech.model && body?["voice"] as? String == "nova")
         #expect(body?["response_format"] as? String == "pcm" && body?["input"] as? String == "Search is at the top.")
         #expect(body?["speed"] as? Double == 1.0)
+        #expect((body?["instructions"] as? String)?.contains("British English") == true)
     }
 
     /// Stop lands while the first chunk is still being handed to the player,
