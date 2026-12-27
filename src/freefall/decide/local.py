@@ -378,7 +378,7 @@ def _target_score(request: str, option: str) -> float:
     if not request_words or not option_words:
         return 0.0
 
-    request_focus = [word for word in request_words if word not in _TARGET_CONTEXT] or request_words
+    request_focus = [word for word in request_words if word not in _TARGET_CONTEXT or word in _TARGET_SYNONYMS] or request_words
     option_focus = [word for word in option_words if word not in _TARGET_CONTEXT] or option_words
     request_phrase = " ".join(request_words)
     option_phrase = " ".join(option_words)
