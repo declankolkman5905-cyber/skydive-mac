@@ -28,6 +28,7 @@ from .commands import element_name, element_role, quote
 # and Linux clients; AT-SPI's own name, password text).
 SECURE_ROLES = {"AXSecureTextField", "password text", "password"}
 MAX_ELEMENTS = 150  # what the prompt may carry; the client sends at most this many
+MAX_PROMPT_ELEMENTS = 80  # keep local-model context lean; the full table remains available for validation
 MAX_WIRE_ELEMENTS = 300  # a table longer than this is refused outright
 MAX_TEXT = 200
 PROMPT_VALUE_CHARS = 60
