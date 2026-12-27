@@ -95,7 +95,9 @@ When a task needs frontier-level reasoning, ALFRED can use Anthropic's hosted mo
 2. Set the model field to `claude-opus-5-6` for complex work, or `claude-sonnet-5-6` for everyday coding and knowledge work.
 3. Keep **Local** with `qwen3-vl:2b-instruct` for the on-device profile.
 
-The hosted Claude model is not downloaded to the Mac, so it does not add gigabytes to the local model budget. It does use paid API calls, and when selected, screen images and task context are sent to Anthropic. Do not use this option when you need strict local-only operation; local-only mode refuses hosted planners instead of silently switching.
+The Anthropic adapter sends **high effort** for Opus 5.6 and **medium effort** for Sonnet 5.6, with a 16,000-token per-turn output ceiling for adaptive reasoning and the visible response. Claude 5.6 uses adaptive thinking; effort controls how deeply it reasons. This is a bounded agent-turn budget, not a guarantee that each turn consumes 16,000 tokens.
+
+The hosted Claude model is not downloaded to the Mac, so it does not add gigabytes to the local model budget. It does use paid API calls, and when selected, screen images and task context are sent to Anthropic. Higher reasoning effort can increase cost. Do not use this option when you need strict local-only operation; local-only mode refuses hosted planners instead of silently switching.
 
 ## Sources
 
