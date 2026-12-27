@@ -345,6 +345,7 @@ final class AppState: ObservableObject {
     private(set) var reconnectAttempt = 0
     private var reconnectWork: DispatchWorkItem?
     let memory: MemoryStore
+    let spatialMemory: SpatialMemoryStore
     let loginItem: LaunchAtLogin
     let microphones: AudioInputListing
     var pasteboard: PasteboardWriting = SystemPasteboard()
@@ -465,6 +466,7 @@ final class AppState: ObservableObject {
          mic: any MicrophoneStreaming = MicStreamer()) {
         self.defaults = store
         self.memory = memory
+        self.spatialMemory = SpatialMemoryStore(directory: memory.directory)
         self.loginItem = loginItem
         self.microphones = microphones
         self.mic = mic
@@ -1038,6 +1040,7 @@ final class AppState: ObservableObject {
                 return
             }
             self.rememberedTaskIDs.removeAll()
+            self.learnedRoutineTaskIDs.removeAll()
             if !self.firstLook { self.sendMemory() }  // before any queued request, so its plan gets it
             let queued = self.pendingText
             self.pendingText.removeAll()
@@ -1536,16 +1539,24 @@ final class AppState: ObservableObject {
         answerNote = !ok ? "Insert did not run" : dryRun ? "Dry run: planned, nothing typed" : "Inserted"
     }
 
-    /// Task ids of this session already in memory (ids restart per brain session).
+    /// Task ids already learned from this brain session; ids restart on reconnect.
     var rememberedTaskIDs = Set<String>()
+    var learnedRoutineTaskIDs = Set<String>()
 
     func remember(task: String) {
         memory.record(task: task)
         sendMemory()
     }
 
-    /// The planner context for the brain: the memory when on, else "".
-    var memoryContext: String { companion.memoryEnabled ? memory.context() : "" }
+    /// The planner context for the brain. Workflow hints are first so the
+    /// 2,000-character wire cap cannot silently discard all spatial memory.
+    var memoryContext: String {
+        guard companion.memoryEnabled else { return "" }
+        let workflows = spatialMemory.context()
+        let recent = memory.context().prefixScalars(1_250)
+        return [workflows, recent].filter { !$0.isEmpty }.joined(separator: "\n")
+            .prefixScalars(WireLimits.memoryChars)
+    }
 
     func sendMemory() {
         guard status == .connected else { return }
@@ -1554,6 +1565,8 @@ final class AppState: ObservableObject {
 
     func clearMemory() {
         try? memory.clear()
+        try? spatialMemory.clear()
+        learnedRoutineTaskIDs.removeAll()
         sendMemory()
         objectWillChange.send()
     }
@@ -1566,6 +1579,14 @@ final class AppState: ObservableObject {
         if MemoryPolicy.remembers(t, memoryOn: companion.memoryEnabled, firstRun: forcedMode != nil),
            rememberedTaskIDs.insert(t.task_id).inserted {
             remember(task: t.title)
+        }
+        let routineKey = "\(brainSession ?? "session")|\(t.task_id)"
+        if MemoryPolicy.learnsRoutine(t, memoryOn: companion.memoryEnabled, firstRun: forcedMode != nil),
+           !learnedRoutineTaskIDs.contains(routineKey),
+           let plan = t.routine,
+           spatialMemory.record(task: t.title, plan: plan) {
+            learnedRoutineTaskIDs.insert(routineKey)
+            sendMemory()
         }
         HistoryStore.save(tasks, session: brainSession)
         demoProgress(t)
