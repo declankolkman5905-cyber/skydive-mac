@@ -4,7 +4,7 @@ import Foundation
 // No network, no model and no keys: the description is parsed on this Mac.
 
 enum HoloKind: String, Equatable, Sendable {
-    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, folder, file, window, generic
+    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, folder, file, window, gremlin, generic
 
     var noun: String {
         switch self {
@@ -23,6 +23,7 @@ enum HoloKind: String, Equatable, Sendable {
         case .folder: return "FOLDER"
         case .file: return "FILE"
         case .window: return "WINDOW"
+        case .gremlin: return "GREMLIN DRIVE"
         case .generic: return "CONCEPT OBJECT"
         }
     }
@@ -120,7 +121,8 @@ enum HoloIntent {
         "planning", "construct", "constructing", "fabricate", "fabricating", "make", "making", "create",
         "creating", "render", "rendering", "draw", "drawing", "prototype", "invent", "inventing",
         "engineer", "engineering", "show", "showing", "open", "opening", "launch", "launching", "save",
-        "saving", "visualize", "visualizing", "visualise", "visualising", "display", "displaying",
+        "saving", "drive", "driving", "drives", "race", "racing", "speed", "speeding", "escape", "escaping",
+        "visualize", "visualizing", "visualise", "visualising", "display", "displaying",
     ]
     static let objects: Set<String> = [
         "desk", "table", "workbench", "bench", "tabletop", "counter", "shelf", "shelves", "bookcase",
@@ -141,7 +143,8 @@ enum HoloIntent {
         "sites", "desktop", "desktops", "company", "companies", "business", "businesses", "brand",
         "brands", "startup", "startups", "logo", "logos", "email", "emails", "message", "messages",
         "icon", "icons", "banner", "poster", "card", "invitation", "resume", "letter", "report",
-        "chart", "diagram", "map", "something", "thing",
+        "chart", "diagram", "map", "gremlin", "gremlins", "gizmo", "mogwai", "store", "department", "aisle", "aisles",
+        "something", "thing",
     ]
 
     static func tokens(_ text: String) -> [String] {
@@ -189,6 +192,7 @@ enum HoloIntent {
         let lower = text.lowercased()
         if isActivityQuery(text) || isDesignRequest(text) { return true }
         if lower.contains("hologram") { return true }
+        if lower.contains("gremlin") || lower.contains("gizmo") { return true }
         let set = Set(tokens(text))
         if set.contains("visualize") || set.contains("visualise") { return true }
         if lower.hasPrefix("show me ") || lower.hasPrefix("show ") || lower.hasPrefix("display ") { return true }

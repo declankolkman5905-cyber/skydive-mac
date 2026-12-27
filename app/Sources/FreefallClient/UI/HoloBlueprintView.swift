@@ -38,7 +38,11 @@ struct HoloBlueprintView: View {
             ZStack {
                 HoloBackdrop()
                     .opacity(frame.gridOpacity)
-                HoloStageCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
+                if blueprint.kind == .gremlin {
+                    HoloGremlinDriveCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
+                } else {
+                    HoloStageCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
+                }
                 HoloHud(blueprint: blueprint, frame: frame, remaining: reduceMotion ? nil : max(0, HoloTimeline.total - tick))
                     .opacity(frame.hudOpacity)
             }

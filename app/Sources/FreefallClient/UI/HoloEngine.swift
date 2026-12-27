@@ -179,6 +179,7 @@ enum HoloEngine {
         case .folder: buildFolder(spec, &draft, &features)
         case .file: buildFile(spec, &draft, &features)
         case .window: buildWindow(spec, &draft, &features)
+        case .gremlin: buildGremlin(spec, &draft, &features)
         case .box, .generic: buildBox(spec, &draft, &features)
         }
         if draft.parts.isEmpty { buildBox(spec, &draft, &features, minimal: true) }
@@ -211,6 +212,8 @@ enum HoloEngine {
             for i in 0..<(tokens.count - 1) where tokens[i] == a && tokens[i + 1] == b { return true }
             return false
         }
+        if !words.isDisjoint(with: ["gremlin", "gremlins", "gizmo", "mogwai"]) { return .gremlin }
+        if (words.contains("drive") || words.contains("driving") || words.contains("drives")) && (words.contains("store") || words.contains("department") || words.contains("aisle")) { return .gremlin }
         if !words.isDisjoint(with: ["suit", "armor", "armour", "helmet", "gauntlet", "costume", "exosuit"]) || (words.contains("iron") && words.contains("man")) { return .suit }
         if hasPhrase("desk", "lamp") || hasPhrase("table", "lamp") || hasPhrase("desk", "light") || hasPhrase("table", "light") { return .lamp }
         let roomWords: Set<String> = ["room", "office", "studio", "workshop", "garage", "shed", "house", "kitchen", "lab", "floorplan"]
@@ -251,6 +254,7 @@ enum HoloEngine {
         case .folder: return (26, 6, 24)
         case .file: return (21, 4, 28)
         case .window: return (90, 4, 56)
+        case .gremlin: return (140, 72, 58)
         case .generic: return (80, 50, 80)
         }
     }
@@ -272,6 +276,10 @@ enum HoloEngine {
             return "CASE"
         }
         if kind == .stand && spec.has("phone") { return "PHONE STAND" }
+        if kind == .gremlin {
+            if spec.has("gizmo") || spec.has("mogwai") { return "GIZMO DRIVE" }
+            return "GREMLIN DRIVE"
+        }
         if kind == .folder { return spec.has("new") ? "NEW FOLDER" : "FOLDER" }
         if kind == .file {
             if spec.hasAny(["image", "images", "photo", "photos", "picture", "pictures"]) { return "IMAGE FILE" }
@@ -333,6 +341,7 @@ enum HoloEngine {
         case .lamp: preferred = ["Shade", "Bulb", "Stem"]
         case .stand: preferred = ["Cradle", "Device", "Base"]
         case .box: preferred = ["Shell", "Display", "Drivers", "Drawers", "Light bar"]
+        case .gremlin: preferred = ["Car", "Gizmo", "Wheels", "Shelves"]
         case .folder: preferred = ["Tab", "Front", "Label", "Papers"]
         case .file: preferred = ["Sheet", "Fold", "Text", "Picture"]
         case .window: preferred = ["Window", "Title bar", "Sidebar", "Cards"]
