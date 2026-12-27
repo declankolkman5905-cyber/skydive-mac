@@ -1,4 +1,3 @@
-import re
 import unittest
 from pathlib import Path
 
@@ -38,7 +37,7 @@ class MiniGremlinBadgeTests(unittest.TestCase):
         ]
         for token in banned:
             self.assertNotIn(token, text, f"{token} in HoloHud.swift")
-        self.assertIsNone(re.search(r"@State", text), "bare @State in HoloHud.swift")
+        self.assertNotIn("@State", text, "bare @State in HoloHud.swift")
 
     def test_docs_cover_mini_gremlin(self):
         docs = " ".join(DOCS.read_text(encoding="utf-8").lower().split())
