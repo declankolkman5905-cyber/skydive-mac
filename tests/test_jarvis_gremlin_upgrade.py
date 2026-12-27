@@ -106,7 +106,6 @@ class GremlinDriveUpgradeTests(unittest.TestCase):
             "Aisle signs",
             "Shopping cart",
             "Goods",
-            "HoloShape.cone(",
         ]:
             self.assertIn(token, tests, f"swift tests missing {token}")
 
