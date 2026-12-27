@@ -99,6 +99,29 @@ DECIDE_TIMEOUT_S = 8.0
 # The longest wait before the one retry of the done check, whatever a
 # server's Retry-After says: a large value must not hold the step.
 DONE_RETRY_MAX_WAIT_S = 5.0
+# The local Qwen3.5 model is reused for one visual verification pass; no
+# second model or parallel inference is started on the 8 GB Mac.
+LOCAL_VISUAL_VERIFY_MODEL = "ollama:qwen3.5:2b-q4_K_M"
+LOCAL_VISUAL_VERIFY_TIMEOUT_S = 20.0
+LOCAL_VISUAL_VERIFY_MAX_CHARS = 1024
+
+
+def parse_local_visual_verdict(reply: str) -> float | None:
+    """Map an exact YES/NO/UNCERTAIN reply to a conservative probability.
+
+    Qwen's private <think> block is not its answer. Any explanation, malformed
+    block or ambiguous output fails closed to None rather than guessing.
+    """
+    text = re.sub(r"(?is)<think\\b[^>]*>.*?</think>", "", str(reply)).strip()
+    if re.search(r"</?think\\b", text, re.I):
+        return None
+    text = text.strip().strip("`").strip().casefold()
+    text = text.rstrip(".!?").strip()
+    if text == "yes":
+        return 0.9
+    if text == "no":
+        return 0.1
+    return None
 # What the model is told after the client rejected one of its own lines: the
 # line did not run, and it was not the user who stopped it.
 REJECTED_FEEDBACK = "Your last line was rejected and did not run; re-check the screen before acting."
