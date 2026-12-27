@@ -106,7 +106,10 @@ done "summary"            (the whole task is complete)
 {draw}
 How to work:
 - Start with the single most useful command immediately; speed matters.
-- Emit only the next few commands you are confident about (at most 6), then stop. You will get a fresh screenshot showing the result.
+- For tasks with 3 or more distinct outcomes, create a short checklist of 2-5 sub-tasks with task add. Skip the checklist for a one-step request.
+- Work on one active sub-task at a time. Activate its ID and mark it done only after the screenshot visibly confirms its result.
+- Treat clicks, typing and submits as attempts, not proof. Re-check the next screenshot before continuing or claiming success.
+- Emit only the next few commands you are confident about (at most 4), then stop. You will get a fresh screenshot showing the result.
 - End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog).
 {shortcuts}
 - Click the center of targets. Never guess coordinates outside the screenshot.
