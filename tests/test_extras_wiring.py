@@ -59,7 +59,7 @@ def test_call_and_brief_voice_requests_use_local_memory_and_open_facetime_app(tm
 
             await client.receive("input.text.append", text="call Maya")
             await asyncio.wait_for(client.session.job, timeout=4)
-            assert "Calling Maya." in client.data("say")[-1]["text"]
+            assert "Opening FaceTime for Maya." in client.data("say")[-1]["text"]
             assert client.lines == ['open "FaceTime"']
 
     asyncio.run(run())

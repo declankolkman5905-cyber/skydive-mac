@@ -88,6 +88,26 @@ enum SpokenText {
         text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
     }
 
+    /// Strip a URL token but retain punctuation that belongs to the sentence.
+    private static func removeURLs(_ text: String) -> String {
+        let pattern = #"(?i)\b(?:https?://|www\.)[^\s<>()]+"#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return text }
+        let source = text as NSString
+        var result = text
+        let matches = expression.matches(in: text, range: NSRange(location: 0, length: source.length))
+        for match in matches.reversed() {
+            let token = source.substring(with: match.range)
+            let punctuation = String(token.reversed().prefix { ".!?;:,".contains($0) })
+            let url = String(token.dropLast(punctuation.count))
+            let urlLength = (url as NSString).length
+            guard urlLength > 0 else { continue }
+            let range = NSRange(location: match.range.location, length: urlLength)
+            result = (result as NSString).replacingCharacters(in: range, with: " ")
+        }
+        // A removed URL may follow punctuation used only to introduce it.
+        return replace(#"[:;,]\s*([.!?])"#, in: result, with: "$1")
+    }
+
     static func clean(_ source: String) -> String {
         var inFence = false
         var lines: [String] = []
@@ -106,7 +126,7 @@ enum SpokenText {
         text = replace(tick + "[^" + tick + "]*" + tick, in: text)
         text = replace(#"!?\[([^\]]*)\]\([^)]*\)"#, in: text, with: "$1")
         text = replace(#"\[([^\]]+)\]\[[^\]]*\]"#, in: text, with: "$1")
-        text = replace(#"(?i)\b(?:https?://|www\.)[^\s<>()]+"#, in: text)
+        text = removeURLs(text)
         text = replace(#"</?[A-Za-z][^>]*>"#, in: text)
         text = replace(#"(?i)\[(?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat|door (?:opens?|closes?)|footsteps|knocking|phone rings|applause|music|sound effects?)\]"#, in: text)
         text = replace(#"(?i)\((?:laughs?|chuckles?|sighs?|whispers?|pauses?|smiles?|gasps?|coughs?|clears? throat)[^)]*\)"#, in: text)

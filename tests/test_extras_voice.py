@@ -26,11 +26,25 @@ def test_memory_phrases_route_and_clean_the_question():
 def test_call_and_brief_phrases_route_without_a_model():
     brief = voice.match("brief me on Maya")
     assert brief is not None and brief.kind == "brief" and brief.name == "Maya"
-    call = voice.match("call Maya please".replace(" please", ""))
+    call = voice.match("call Maya please")
     assert call is not None and call.kind == "call" and call.name == "Maya"
     assert voice.match("call brief for Maya").kind == "brief"
     assert voice.match("facetime +15551234567").kind == "call"
     assert voice.match("call " + "x" * 81) is None
+
+
+def test_ambiguous_call_and_brief_phrases_are_left_for_the_planner():
+    assert voice.match("call me later") is None
+    assert voice.match("call it a day") is None
+    assert voice.match("brief me on today's news") is None
+
+
+def test_emergency_calls_are_refused_without_opening_facetime():
+    request = voice.match("call 911")
+    assert request is not None and request.kind == "call" and request.name == "911"
+    say, lines = voice.call_reply(request.name, "/tmp/unused", dial=True)
+    assert say == "I cannot make emergency calls. Call 911 on a phone now."
+    assert lines == ()
 
 
 def test_memory_answer_uses_the_local_index_and_handles_missing_parts():
@@ -57,7 +71,7 @@ def test_call_reply_speaks_the_brief_and_opens_only_facetime():
     say, lines = voice.call_reply(
         "Maya", "/tmp/unused", dial=True, brief_fn=lambda n, d: "- Maya likes tea\n- Call Friday"
     )
-    assert "Calling Maya. Here is your brief." in say and "Maya likes tea" in say and "Call Friday" in say
+    assert "Opening FaceTime for Maya. Here is your brief." in say and "Maya likes tea" in say and "Call Friday" in say
     assert lines == ('open "FaceTime"',)
     brief, lines = voice.call_reply("Maya", "/tmp/unused", dial=False, brief_fn=lambda n, d: "")
     assert brief == "No local notes about Maya yet." and lines == ()

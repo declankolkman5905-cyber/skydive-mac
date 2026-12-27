@@ -139,7 +139,7 @@ def test_voice_match_reads_save_list_delete_and_run(tmp_path):
     still_call = voice.match("call work~home")
     assert still_call is not None and still_call.kind == "call" and still_call.name == "work~home"
     say, lines = voice.call_reply("workflow~abc", tmp_path, brief_fn=lambda n, d: "")
-    assert "Calling workflow~abc" in say and lines == ('open "FaceTime"',)
+    assert "Opening FaceTime for workflow~abc" in say and lines == ('open "FaceTime"',)
 
 
 def test_voice_reply_saves_runs_lists_and_deletes(tmp_path):
