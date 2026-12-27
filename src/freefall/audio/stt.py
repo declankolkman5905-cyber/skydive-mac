@@ -233,17 +233,38 @@ class OpenAITranscription:
         t0 = time.perf_counter()
         data = self.form()
         self.last_request = data
-        resp = await client(self.base_url).post(
-            f"{self.base_url}/audio/transcriptions",
-            headers={"authorization": f"Bearer {self._key}"} if self._key else {},
-            data=data,
-            files={"file": ("audio.wav", pcm_to_wav(pcm, rate), "audio/wav")},
-            timeout=httpx.Timeout(30.0),
-        )
-        self.last_ms = (time.perf_counter() - t0) * 1000
+        try:
+            resp = await client(self.base_url).post(
+                f"{self.base_url}/audio/transcriptions",
+                headers={"authorization": f"Bearer {self._key}"} if self._key else {},
+                data=data,
+                files={"file": ("audio.wav", pcm_to_wav(pcm, rate), "audio/wav")},
+                timeout=httpx.Timeout(30.0),
+            )
+        finally:
+            # Include preparation, network time and failed calls in diagnostics.
+            self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
         return (resp.json().get("text") or "").strip()
+
+
+class GroqTranscription(OpenAITranscription):
+    """Groq Whisper with optional English context for British-accent transcripts.
+
+    Keep automatic detection and every non-English selection untouched.
+    """
+
+    ENGLISH_PROMPT = (
+        "British English. Transcribe the speaker verbatim. Preserve names, "
+        "app names and on-screen labels; do not translate or paraphrase."
+    )
+
+    def form(self) -> dict[str, str]:
+        data = super().form()
+        if self.language == "en":
+            data["prompt"] = self.ENGLISH_PROMPT
+        return data
 
 
 class GeminiTranscription:
@@ -556,7 +577,9 @@ def make_stt(spec: str, config: Config) -> STT:
         return OffSTT()
     if vendor == LOCAL_VENDOR:
         return LocalWhisper(model, config.base_url_unchecked(LOCAL_VENDOR), language)
-    if vendor in {"openai", "groq", "openai-compatible"}:
+    if vendor == "groq":
+        return GroqTranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
+    if vendor in {"openai", "openai-compatible"}:
         return OpenAITranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
     if vendor == "deepseek":
         return DeepSeekTranscription(config.api_key("deepseek"), config.base_url("deepseek"))
