@@ -51,9 +51,17 @@ The first development target is the MacBook Neo with 8 GB unified memory. Treat 
 - Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
 - Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
 - Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
-- The model-storage budget has a hard ceiling of 40 GB, not a target. The initial target is about 1.9 GB for the single 2B vision model, plus normal application data. Do not install a second vision model, a separate text model, or an embedding model until a measured feature need justifies it. Model downloads are never automatic. Count model files and caches against the ceiling, and remove a model before replacing it. Disk capacity does not increase unified memory.
+- The **brain's total model download budget is strictly under 15 GB**, not a target. Start with about 1.9 GB for the single 2B vision model. Do not add separate text, embedding, speech or second vision models by default. Model downloads are never automatic. Count every model weight and model cache used by the brain against the 15 GB limit; remove an old model before replacing it. This is a limit for AI model files, not permission to fill 15 GB, and disk capacity does not increase unified memory.
 
 The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
+
+## Strict local-only profile
+
+Set `local_only = true` in the trusted user config at `~/.config/freefall/config.toml` (or set `FREEFALL_LOCAL_ONLY=1`). Choose a loopback planner such as `provider = "ollama:qwen3-vl:2b-instruct"`. The working-directory `./freefall.toml` is deliberately not allowed to enable or disable this privacy setting.
+
+When enabled, the brain refuses hosted planner, decider and Live backends, including provider overrides from the owner app. It replaces a hosted safety decider with the offline checker, disables hosted speech-to-text, and turns off hosted pointer and screenshot-grounding helpers. Cloud Live mode is refused because the current Live backends are not an on-device voice-and-screen model. There is no silent cloud fallback.
+
+This is a model-data privacy fence, not a system-wide network firewall: a user-invoked web search, remote MCP integration, app sign-in, software update or other external tool may still make its own network request. Review those tools separately and do not send private content through them when you need it to stay on the Mac.
 
 ## Target brain design
 
