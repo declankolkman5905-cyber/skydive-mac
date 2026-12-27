@@ -358,7 +358,7 @@ final class FakeSink: PCMSink {
         #expect(body["voice"] as? String == "onyx")
         #expect((body["instructions"] as? String)?.contains("dry wit understated") == true)
         let french = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai, language: "fr"), openAIKey: { "k" }) as? OpenAISpeech)
-        #expect(french.instructions == OpenAISpeech.multilingualInstructions)
+        #expect(french.requestInstructions == OpenAISpeech.multilingualInstructions)
     }
 
     @Test func cloudVoiceStreamsAndStartsOnTheFirstChunk() async throws {
