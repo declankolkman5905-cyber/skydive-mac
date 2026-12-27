@@ -38,8 +38,8 @@ struct HoloBlueprintView: View {
             ZStack {
                 HoloBackdrop()
                     .opacity(frame.gridOpacity)
-                if blueprint.kind == .gremlin {
-                    HoloGremlinDriveCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
+                if blueprint.kind == .gunter {
+                    HoloGunterDriveCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
                 } else {
                     HoloStageCanvas(blueprint: blueprint, frame: frame, reduceMotion: reduceMotion)
                 }

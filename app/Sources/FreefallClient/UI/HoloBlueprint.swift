@@ -4,7 +4,7 @@ import Foundation
 // No network, no model and no keys: the description is parsed on this Mac.
 
 enum HoloKind: String, Equatable, Sendable {
-    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, folder, file, window, gremlin, generic
+    case desk, shelf, chair, cabinet, bed, room, suit, robot, drone, lamp, box, stand, folder, file, window, gunter, generic
 
     var noun: String {
         switch self {
@@ -23,7 +23,7 @@ enum HoloKind: String, Equatable, Sendable {
         case .folder: return "FOLDER"
         case .file: return "FILE"
         case .window: return "WINDOW"
-        case .gremlin: return "GREMLIN DRIVE"
+        case .gunter: return "GUNTER DRIVE"
         case .generic: return "CONCEPT OBJECT"
         }
     }
@@ -143,7 +143,7 @@ enum HoloIntent {
         "sites", "desktop", "desktops", "company", "companies", "business", "businesses", "brand",
         "brands", "startup", "startups", "logo", "logos", "email", "emails", "message", "messages",
         "icon", "icons", "banner", "poster", "card", "invitation", "resume", "letter", "report",
-        "chart", "diagram", "map", "gremlin", "gremlins", "gizmo", "gizmos", "mogwai", "mogwais", "store", "stores", "department", "aisle", "aisles", "shopping", "cart", "carts", "getaway", "runaway", "chase",
+        "chart", "diagram", "map", "gunter", "gunters", "penguin", "penguins", "wenk", "wenks", "store", "stores", "department", "aisle", "aisles", "shopping", "cart", "carts", "getaway", "runaway", "chase",
         "something", "thing",
     ]
 
@@ -192,7 +192,7 @@ enum HoloIntent {
         let lower = text.lowercased()
         if isActivityQuery(text) || isDesignRequest(text) { return true }
         if lower.contains("hologram") { return true }
-        if lower.contains("gremlin") || lower.contains("gizmo") || lower.contains("mogwai") { return true }
+        if lower.contains("gunter") || lower.contains("penguin") || lower.contains("wenk") { return true }
         let set = Set(tokens(text))
         if set.contains("visualize") || set.contains("visualise") { return true }
         if lower.hasPrefix("show me ") || lower.hasPrefix("show ") || lower.hasPrefix("display ") { return true }
