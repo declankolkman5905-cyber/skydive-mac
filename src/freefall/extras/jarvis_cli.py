@@ -219,8 +219,13 @@ def _cmd_research(args: argparse.Namespace, data_dir: DataDirFn, print_json: Pri
                         )
                     )
             except websearch.WebSearchError as exc:
-                print(f"error: web search failed: {exc}", file=sys.stderr)
-                return 2
+                if not any(item.content.strip() for item in sources):
+                    print(f"error: web search failed: {exc}", file=sys.stderr)
+                    return 2
+                print(
+                    f"warning: web search failed: {exc}; saved the local dossier without web results.",
+                    file=sys.stderr,
+                )
         dossier = research.build_dossier(args.topic, sources, data_dir=folder, max_highlights=args.highlights)
     except research.ResearchError as exc:
         print(f"error: {exc}", file=sys.stderr)

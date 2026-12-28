@@ -14,7 +14,8 @@ from typing import Callable
 
 from . import callmode, memory, modes, ollama, websearch, workflows
 
-_POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+)+", re.I)
+_WAKE_PREFIX = r"(?:hey\s+|ok(?:ay)?\s+|yo\s+)?(?:jarvis|alfred|freefall)"
+_POLITE = re.compile(rf"^(?:please\s+|{_WAKE_PREFIX}[,\s]+)+", re.I)
 _MEMORY = (
     # "my memory" or "memory for": "check memory usage" is about the computer.
     re.compile(r"(?:search|look up|find|check)(?: in)? my memory(?: for)?\s+(.+)", re.I),

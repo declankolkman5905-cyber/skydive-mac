@@ -10,6 +10,7 @@ query, and ``spoken_answer`` builds the short line the app says.
 from __future__ import annotations
 
 import html
+import http.client
 import json
 import re
 import urllib.error
@@ -81,21 +82,32 @@ def _fetch(url: str, opener: Opener | None = None, *, data: bytes | None = None)
             raw = response.read(MAX_BYTES + 1)
     except WebSearchError:
         raise
-    except (OSError, urllib.error.URLError, ValueError) as exc:
+    except (OSError, urllib.error.URLError, ValueError, http.client.HTTPException) as exc:
         raise WebSearchError(f"the search service could not be reached ({exc}).") from exc
-    return bytes(raw[:MAX_BYTES])
+    if len(raw) > MAX_BYTES:
+        raise WebSearchError("the search service sent a reply that is too large.")
+    return bytes(raw)
 
 
 def _clean_ddg_url(href: str) -> str | None:
     href = html.unescape(href).strip()
+    if not href or any(ch.isspace() or ord(ch) < 0x20 for ch in href):
+        return None
     if href.startswith("//"):
         href = "https:" + href
-    if "duckduckgo.com/l/?" in href:
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
+    elif not urllib.parse.urlsplit(href).scheme:
+        href = urllib.parse.urljoin("https://duckduckgo.com/", href)
+    parts = urllib.parse.urlsplit(href)
+    host = (parts.hostname or "").casefold()
+    if host == "duckduckgo.com" or host.endswith(".duckduckgo.com"):
+        if parts.path.rstrip("/") != "/l":
+            return None
+        query = urllib.parse.parse_qs(parts.query)
         href = (query.get("uddg") or [""])[0]
     if not href.startswith("https://"):
         return None
-    host = (urllib.parse.urlsplit(href).hostname or "").casefold()
+    final = urllib.parse.urlsplit(href)
+    host = (final.hostname or "").casefold()
     if not host or host == "duckduckgo.com" or host.endswith(".duckduckgo.com"):
         return None
     return href
@@ -113,6 +125,7 @@ class _DuckParser(HTMLParser):
         self._in_title = False
         self._snippet_tag: str | None = None
         self._title_tag = ""
+        self._ad_depth = 0
 
     def _finish(self) -> None:
         if self._url:
@@ -131,6 +144,14 @@ class _DuckParser(HTMLParser):
             return
         attr = dict(attrs)
         classes = set((attr.get("class") or "").split())
+        if self._ad_depth:
+            if tag == "div":
+                self._ad_depth += 1
+            return
+        if tag == "div" and ({"result--ad", "result--ads"} & classes):
+            self._finish()
+            self._ad_depth = 1
+            return
         if tag == "a" and "result__a" in classes:
             self._finish()
             url = _clean_ddg_url(attr.get("href") or "")
@@ -149,6 +170,11 @@ class _DuckParser(HTMLParser):
             self._snippet.append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "div" and self._ad_depth:
+            self._ad_depth -= 1
+            return
+        if self._ad_depth:
+            return
         if self._in_title and tag == self._title_tag:
             self._in_title = False
         elif self._snippet_tag is not None and tag == self._snippet_tag:
@@ -210,7 +236,10 @@ def _wikipedia(query: str, limit: int, opener: Opener | None) -> list[Result]:
 def search(query: str, *, limit: int = 5, opener: Opener | None = None) -> list[Result]:
     """Search the web for free: DuckDuckGo first, then Wikipedia."""
     clean = clean_query(query)
-    count = max(1, min(10, int(limit)))
+    try:
+        count = max(1, min(10, int(limit)))
+    except (TypeError, ValueError) as exc:
+        raise WebSearchError("limit must be a whole number.") from exc
     ddg_error = ""
     try:
         results = _duckduckgo(clean, count, opener)
