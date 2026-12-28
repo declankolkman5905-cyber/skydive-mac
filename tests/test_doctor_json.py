@@ -36,7 +36,8 @@ def _doctor_json(monkeypatch, capsys, tmp_path, provider, key=None, perms=ALL_OK
         monkeypatch.setenv("OPENAI_API_KEY", key)
     monkeypatch.chdir(tmp_path)
     toml = tmp_path / "freefall.toml"
-    toml.write_text(f'provider = "{provider}"\ndecider = "local"\n')
+    # Explicit local-only opt-out: doctor is asked about a hosted provider here.
+    toml.write_text(f'local_only = false\nprovider = "{provider}"\ndecider = "local"\n')
 
     async def fake_local(cfg):
         return list(NOT_RUNNING)

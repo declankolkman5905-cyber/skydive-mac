@@ -227,7 +227,10 @@ def test_run_dry_run_with_vercel_against_the_fake_gateway(offline, server, monke
     vercel_cfg(monkeypatch, server)
     monkeypatch.setattr("freefall.act.backend.live_backend", lambda: pytest.fail("unexpected live input"))
     conf = tmp_path / "c.toml"
-    conf.write_text(f'data_dir = "{tmp_path.as_posix()}"\nruns_dir = "{(tmp_path / "runs").as_posix()}"\n')
+    # Explicit local-only opt-out: this run names the hosted Vercel planner.
+    conf.write_text(
+        f'local_only = false\ndata_dir = "{tmp_path.as_posix()}"\nruns_dir = "{(tmp_path / "runs").as_posix()}"\n'
+    )
     _fake_capture(monkeypatch)
     code = main(
         [

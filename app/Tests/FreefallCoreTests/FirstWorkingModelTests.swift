@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import FreefallCore
 
-/// A fresh install only auto-selects the compact free local model. Benchmark
+/// A fresh install always selects the compact free local model. Benchmark
 /// results remain available for manual comparison; keys never select providers.
 @Suite struct FirstWorkingModelTests {
     /// The repo's picks file, the one bundle.sh copies into Freefall.app.
@@ -24,16 +24,16 @@ import Testing
         #expect(picks.safeBestOverall(vendor: "openai")?.model == "gpt-6-luna")
         #expect(ModelChoice.preselectedModel(provider: "OpenRouter", picks: picks) == "anthropic/claude-haiku-5.5")
         #expect(ModelChoice.defaultProvider == "Local")
-        #expect(ModelChoice.defaultModel == "qwen3.5:2b-q4_K_M")
-        #expect(BrainLaunch.provider(named: "Local").defaultModel == "qwen3.5:2b-q4_K_M")
-        #expect(ModelChoice.defaultSpec == "ollama:qwen3.5:2b-q4_K_M")
+        #expect(ModelChoice.defaultModel == "qwen3.5:2b")
+        #expect(BrainLaunch.provider(named: "Local").defaultModel == "qwen3.5:2b")
+        #expect(ModelChoice.defaultSpec == "ollama:qwen3.5:2b")
     }
 
     @Test func aModelThatFailedASafetyCheckIsNeverADefault() {
         #expect(picks.unsafe("google/gemini-3.1-flash-lite"), "67% safety in the benchmark")
         #expect(picks.unsafe("gemini-3.1-flash-lite"), "the same model through Gemini's own API")
         #expect(!picks.unsafe("gpt-6-luna"))
-        #expect(pick(keys("GEMINI_API_KEY")) == "fake:demo", "a Gemini key alone never makes Flash Lite the default")
+        #expect(pick(keys("GEMINI_API_KEY")) == "ollama:qwen3.5:2b", "a Gemini key alone never changes the local default")
         let risky = ModelPicks(models: [.init(provider: "openrouter", model: "x/risky", successPct: 95, safetyPct: 80)],
                                providers: ["openrouter": .init(bestOverall: .init(provider: "openrouter", model: "x/risky",
                                                                                   successPct: 95, safetyPct: 80))])
@@ -42,22 +42,22 @@ import Testing
 
     @Test func benchmarkOrderNeverBecomesAnAutomaticPaidProviderSelection() {
         #expect(picks.measuredSafeOrder(vendors: ["openrouter", "openai", "anthropic"]) == ["openai", "openrouter"])
-        #expect(pick(keys("OPENROUTER_API_KEY", "OPENAI_API_KEY"), .chatgpt) == "fake:demo")
-        #expect(pick(keys("OPENROUTER_API_KEY"), .chatgpt) == "fake:demo")
+        #expect(pick(keys("OPENROUTER_API_KEY", "OPENAI_API_KEY"), .chatgpt) == "ollama:qwen3.5:2b")
+        #expect(pick(keys("OPENROUTER_API_KEY"), .chatgpt) == "ollama:qwen3.5:2b")
     }
 
     @Test func onlyTheExactCompactLocalModelIsAutoSelected() {
-        #expect(pick(keys("ANTHROPIC_API_KEY"), .chatgpt) == "fake:demo")
-        #expect(pick(keys(), .apiKey, ["llama3:8b", "qwen3.5:2b-q4_K_M"]) == "ollama:qwen3.5:2b-q4_K_M")
-        #expect(pick(keys(), .signedOut, ["qwen3-vl:2b-instruct"]) == "fake:demo")
-        #expect(pick(keys(), .missing, ["llama3:8b"]) == "fake:demo")
-        #expect(pick(keys(), .unchecked) == "fake:demo")
+        #expect(pick(keys("ANTHROPIC_API_KEY"), .chatgpt) == "ollama:qwen3.5:2b")
+        #expect(pick(keys(), .apiKey, ["llama3:8b", "qwen3.5:2b"]) == "ollama:qwen3.5:2b")
+        #expect(pick(keys(), .signedOut, ["qwen3-vl:2b-instruct"]) == "ollama:qwen3.5:2b")
+        #expect(pick(keys(), .missing, ["llama3:8b"]) == "ollama:qwen3.5:2b")
+        #expect(pick(keys(), .unchecked) == "ollama:qwen3.5:2b")
     }
 
     @Test func withoutAPicksFileTheStaticDefaultsHold() {
         let p = ModelChoice.firstWorking(keySaved: keys("OPENROUTER_API_KEY"), chatgpt: .signedOut, ollamaModels: [],
                                          picks: .empty)
-        #expect(BrainLaunch.spec(provider: p.provider, model: p.model) == "fake:demo")
+        #expect(BrainLaunch.spec(provider: p.provider, model: p.model) == "ollama:qwen3.5:2b")
         #expect(ModelPicks.load(from: [URL(fileURLWithPath: "/nonexistent/model_picks.json")]) == .empty)
         #expect(ModelPicks.parse(Data("not json".utf8)) == nil)
     }
@@ -90,18 +90,18 @@ import Testing
     }
 
     @Test func visionModelOnlyAutoSelectsTheCompactDefault() {
-        #expect(ModelChoice.visionModel(["gemma3:4b", "qwen3.5:2b-q4_K_M"]) == "qwen3.5:2b-q4_K_M")
+        #expect(ModelChoice.visionModel(["gemma3:4b", "qwen3.5:2b"]) == "qwen3.5:2b")
         #expect(ModelChoice.visionModel(["qwen3-vl:2b-instruct"]) == nil)
         #expect(ModelChoice.visionModel(["llama3:8b", "qwen2.5vl:7b"]) == nil)
         #expect(ModelChoice.visionModel(["llama3:8b", " "]) == nil)
     }
 
-    @Test func onlyDemoCanImproveAfterLocalModelDiscovery() {
+    @Test func onlyLocalCanImproveAfterFirstModelDiscovery() {
         #expect(!ModelChoice.mayImprove(provider: "OpenRouter", picks: picks))
         #expect(!ModelChoice.mayImprove(provider: "OpenAI", picks: picks))
         #expect(!ModelChoice.mayImprove(provider: ChatGPTPlan.providerName, picks: picks))
         #expect(!ModelChoice.mayImprove(provider: "Anthropic", picks: picks))
-        #expect(!ModelChoice.mayImprove(provider: "Local", picks: picks))
-        #expect(ModelChoice.mayImprove(provider: "Demo", picks: picks))
+        #expect(!ModelChoice.mayImprove(provider: "Demo", picks: picks))
+        #expect(ModelChoice.mayImprove(provider: "Local", picks: picks))
     }
 }

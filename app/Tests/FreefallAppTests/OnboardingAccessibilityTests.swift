@@ -78,7 +78,7 @@ func spoken(_ step: OnboardingStep, _ state: AppState,
 
 /// What each screen must give VoiceOver, controls and text.
 let expectedLabels: [OnboardingStep: [String]] = [
-    .agent: ["Step 1 of 3: Agent", "Pick your agent", "See it work first: try scroll down", "Signed in on this Mac", "Use ChatGPT", "Check again",
+    .agent: ["Step 1 of 3: Agent", "Pick your agent", "See it work first: try scroll down",
              "Configure manually", "Just looking? Use the Demo model", "Skip", "Continue"],
     .share: ["Step 1 of 3: Agent, what is sent", "What is sent, and to whom", "Freefall sends your screen",
              "Share: Whole screen", "Share: Private mode: one app", "Back", "I understand"],
@@ -127,23 +127,13 @@ let expectedLabels: [OnboardingStep: [String]] = [
 }
 
 @MainActor
-@Test func theAgentPageOffersSignedInAccountsBeforeManualSetup() async {
+@Test func theAgentPageOffersOnlyTheFreeLocalAndDemoChoices() async {
     let state = onboardingState()
-    var labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Use ChatGPT") && labels.contains("Configure manually"))
-    // Folded while an account is signed in and no key is saved: no key field yet.
-    #expect(!labels.contains("OpenAI API key"))
-    // Nothing signed in: the manual setup is open, with the checked key field.
-    state.agentAccounts = [.codex: .signedOut, .claude: .missing, .antigravity: .timedOut]
-    labels = await spoken(.agent, state).map(\.label)
+    let labels = await spoken(.agent, state).map(\.label)
+    #expect(labels.contains("Configure manually"))
+    #expect(labels.contains("Just looking? Use the Demo model"))
     #expect(!labels.contains("Use ChatGPT"))
-    #expect(labels.contains("No signed-in agent found on this Mac. Set one up below."))
-    #expect(labels.contains("OpenAI API key") && labels.contains("Check and save key"))
-    // A Claude sign-in leads to an Anthropic key, never to the Claude plan.
-    state.agentAccounts = [.codex: .missing, .claude: .signedIn, .antigravity: .missing]
-    labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Add Anthropic key"))
-    #expect(!labels.contains { $0.hasPrefix("Use Claude") })
+    #expect(!labels.contains("OpenAI API key"))
 }
 
 /// Public #1582: the hint of the control-permission button says where the

@@ -160,6 +160,16 @@ def test_codex_stub_planner_runs_a_task_with_its_start_up_delay(bench, tmp_path,
 
     monkeypatch.setattr(dispatch, "SCRIPTED_VENDORS", set(dispatch.SCRIPTED_VENDORS))
     monkeypatch.setattr(session, "make_stt", session.make_stt)
+    from freefall import config as config_mod
+
+    # The bench drives the chatgpt: provider on the stub Codex CLI: that choice is
+    # the user's explicit opt-out from the local-only default for this run.
+    real_load = config_mod.load_config
+
+    def load_opted_out(path=None, overrides=None, *rest, **kw):
+        return real_load(path, {**(overrides or {}), "local_only": False}, *rest, **kw)
+
+    monkeypatch.setattr(config_mod, "load_config", load_opted_out)
     a = args(tmp_path, scenario="search", planner="codex-stub", codex_start_ms=400)
     (run,) = asyncio.run(bench.main_async(a))["search"]
     assert run["ok"] and run["planner_turns"] == 1, run

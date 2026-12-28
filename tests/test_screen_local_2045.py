@@ -27,7 +27,9 @@ def no_server_addresses(monkeypatch):
 
 
 def cfg(**kw) -> Config:
-    return Config(**{"provider": "ollama:qwen2.5vl:7b", "decider": "local", "stt": STT, **kw})
+    # These tests cover the #2045 screen_local report and the allowlist layer, so
+    # they build a config past the strict local-only fence (test_local_only_profile).
+    return Config(**{"provider": "ollama:qwen2.5vl:7b", "decider": "local", "stt": STT, "local_only": False, **kw})
 
 
 @pytest.mark.parametrize(

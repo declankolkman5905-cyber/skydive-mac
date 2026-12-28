@@ -14,7 +14,7 @@ You are taking over engineering work on **Skydive Mac**, a macOS voice-and-scree
 - Base branch: `main`
 - Active work branch: `feat/pilot-brain-lite`
 - Draft pull request: https://github.com/declankolkman5905-cyber/skydive-mac/pull/1
-- The user wants a small, easy-to-install Mac application. It must remain useful with no API key. The user may configure API keys later for optional hosted reasoning.
+- The user wants a small, easy-to-install Mac application with no per-token charges by default. Fresh installs must choose one local multimodal Ollama model; hosted APIs are an explicit opt-in only. The user may configure API keys later, but saved keys must never auto-select a hosted model.
 - Do not assume the Mac's exact chip, RAM or free storage. Inspect the user's Mac or ask only when a hardware-dependent decision requires it.
 - First fetch the remote branch and inspect its current HEAD. The handoff document can remain in the repo; do not assume an old commit hash is current.
 
@@ -120,9 +120,11 @@ Before implementation, write a short design note identifying the existing integr
 
 - Keep macOS installation small and straightforward.
 - Prefer existing pinned dependencies and the Python standard library.
-- API keys enable paid remote inference; they do not make it free.
-- Local model inference uses the Mac's actual CPU/GPU/Neural Engine and may require a separate opt-in model download.
-- Hosted inference uses remote compute and may incur charges or transmit screen/task data.
+- API keys enable paid remote inference; they do not make it free. Never auto-select a hosted model because a key or CLI login exists.
+- Use only `qwen3.5:2b` by default (about 2.7–3.1 GB, text + image) on this 8 GB Mac. Keep the total downloadable model footprint below 15 GB.
+- No extra text, embedding, speech or vision models without explicit approval. Memory embeddings need a second model and stay off.
+- Never bundle model weights or download them automatically. The model is pulled only after the user chooses to install it.
+- Hosted inference uses remote compute and may incur charges or transmit screen/task data; show an explicit choice and disclosure first.
 - Measure app bundle size, model-download size, idle memory and p50/p95 latency before claiming improvements.
 - Do not bundle giant model weights in the app. Do not download models without explicit user choice.
 

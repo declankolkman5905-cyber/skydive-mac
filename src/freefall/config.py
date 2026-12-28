@@ -190,7 +190,7 @@ DRIVE_MAX_TURNS = 10
 
 @dataclass
 class Config:
-    provider: str = "ollama:qwen3.5:2b-q4_K_M"  # free local vision + reasoning model
+    provider: str = "ollama:qwen3.5:2b"  # local multimodal default; no API key or hosted inference
     decider: str = "local"
     dry_run: bool = True
 

@@ -304,6 +304,21 @@ def risk_level(text: str, levels: int = 5) -> float:
 
 # Words supplied by the instruction rather than the thing the user means.
 # Removing them keeps "click that Save button" focused on "Save".
+# Conservative, one-hop UI vocabulary equivalences. They improve grounding
+# when apps use different names for the same control, without pretending to
+# understand arbitrary semantics. The scorer gives these less weight than an
+# exact word or complete label, and it still refuses ties.
+_TARGET_SYNONYM_GROUPS = (
+    frozenset({"settings", "preferences"}),
+    frozenset({"search", "find"}),
+    frozenset({"back", "previous"}),
+    frozenset({"next", "continue"}),
+    frozenset({"close", "dismiss"}),
+    frozenset({"refresh", "reload"}),
+)
+_TARGET_SYNONYMS = {word: group for group in _TARGET_SYNONYM_GROUPS for word in group}
+
+
 _TARGET_CONTEXT = frozenset(
     {
         "a",
@@ -359,7 +374,9 @@ def _target_score(request: str, option: str) -> float:
     if not request_words or not option_words:
         return 0.0
 
-    request_focus = [word for word in request_words if word not in _TARGET_CONTEXT] or request_words
+    request_focus = [
+        word for word in request_words if word not in _TARGET_CONTEXT or word in _TARGET_SYNONYMS
+    ] or request_words
     option_focus = [word for word in option_words if word not in _TARGET_CONTEXT] or option_words
     request_phrase = " ".join(request_words)
     option_phrase = " ".join(option_words)
@@ -380,6 +397,10 @@ def _target_score(request: str, option: str) -> float:
                 continue
             if label_word == request_word:
                 similarity = 1.0
+            elif request_word in _TARGET_SYNONYMS and label_word in _TARGET_SYNONYMS.get(request_word, ()):
+                # A known UI equivalent is useful evidence, but not as strong
+                # as the user's exact wording.
+                similarity = 0.78
             elif min(len(label_word), len(request_word)) >= 4 and (
                 label_word.startswith(request_word) or request_word.startswith(label_word)
             ):

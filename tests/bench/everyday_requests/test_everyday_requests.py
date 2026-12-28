@@ -77,7 +77,14 @@ async def run_case(case: Case, monkeypatch, timeout: float = 20.0) -> tuple[Fake
     monkeypatch.setattr("freefall.server.session.get_provider", lambda *a, **k: model)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")  # never used: the stub plans
     mac = FakeMac(front=case.front, running=set(case.running), page_scrolls=case.page_scrolls)
-    config = Config(provider="openai:gpt-6-luna", decider="local", stt="fake:search", app_response_timeout_s=0.4)
+    # A hosted planner spec the stub stands in for: the user's explicit local-only opt-out.
+    config = Config(
+        provider="openai:gpt-6-luna",
+        decider="local",
+        stt="fake:search",
+        app_response_timeout_s=0.4,
+        local_only=False,
+    )
     hub = Hub(config, owner_token=APP_OWNER_TOKEN)
     t0 = time.monotonic()
     seq = 0

@@ -54,8 +54,11 @@ async def client(mode="dry-run", **create):
     token); owner_token=None: any client of a brain started by hand (no
     owner token), which serves every local client."""
     token = create.pop("owner_token", APP_OWNER_TOKEN)
+    # These sessions swap in hosted stand-in planner specs (e.g.
+    # "openrouter:test/planner" answered by a stub); the strict local-only
+    # default is covered by test_local_only_profile and test_local_planner_keeps_jobs_local_1220.
     hub = Hub(
-        Config(provider="fake", decider="fake", stt="fake:search"),
+        Config(provider="fake", decider="fake", stt="fake:search", local_only=False),
         owner_token=None if token is None else APP_OWNER_TOKEN,
     )
     if token is not None:

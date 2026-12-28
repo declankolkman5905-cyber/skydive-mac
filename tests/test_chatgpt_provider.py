@@ -829,7 +829,11 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
     """The done check: speech-free text task -> Freefall brain -> chatgpt: provider ->
     stub Codex app-server -> freefall_commands tool -> safety gate -> dry-run
     command for the FixtureApp client, acknowledged, task done."""
-    cfg = Config(provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"))
+    # Choosing the ChatGPT plan is itself the opt-out from local-only: it sends the
+    # task to the user's Codex CLI (stubbed here).
+    cfg = Config(
+        provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"), local_only=False
+    )
 
     async def run():
         hub = Hub(cfg)

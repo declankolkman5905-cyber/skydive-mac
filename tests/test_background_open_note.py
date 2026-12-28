@@ -58,7 +58,14 @@ async def run(mode, observed, monkeypatch):
     monkeypatch.setattr("freefall.server.session.get_provider", lambda *a, **k: planner)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")  # never used: the stub plans
     hub = Hub(
-        Config(provider="openai:gpt-6-luna", decider="local", stt="fake:search", app_response_timeout_s=0.3),
+        # A hosted planner spec the stub stands in for; instant opens still need no model.
+        Config(
+            provider="openai:gpt-6-luna",
+            decider="local",
+            stt="fake:search",
+            app_response_timeout_s=0.3,
+            local_only=False,
+        ),
         owner_token=APP_OWNER_TOKEN,
     )
     seq = 0

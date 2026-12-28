@@ -146,6 +146,7 @@ def test_other_errors_get_no_model_hint(monkeypatch):
 )
 def test_the_config_wins_only_on_the_same_company(tmp_path, app, config, wins):
     """Through a router (OpenRouter, Vercel) or a wrapped spec, the same vendor is not the same company."""
-    cfg = load_config(config_file(tmp_path, f'provider = "{config}"\n'), app_provider=app)
+    # The user's explicit local-only opt-out: hosted providers are compared here (#1276).
+    cfg = load_config(config_file(tmp_path, f'local_only = false\nprovider = "{config}"\n'), app_provider=app)
     assert cfg.provider == (config if wins else app)
     assert ("on another service" in cfg.provider_note) is not wins

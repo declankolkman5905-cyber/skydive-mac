@@ -38,7 +38,9 @@ def _doctor(monkeypatch, capsys, tmp_path, provider: str, handler) -> str:
     monkeypatch.setenv("OPENAI_API_KEY", "x")
     monkeypatch.chdir(tmp_path)
     toml = tmp_path / "freefall.toml"
-    toml.write_text(f'provider = "{provider}"\ndecider = "local"\n')
+    # Explicit local-only opt-out: the doctor still checks (and reports) providers such as
+    # Ollama cloud-tagged models; what it prints for the selected model is what is tested here.
+    toml.write_text(f'local_only = false\nprovider = "{provider}"\ndecider = "local"\n')
     real = cli._local_servers
     monkeypatch.setattr(cli, "_local_servers", lambda cfg: real(cfg, transport=httpx.MockTransport(handler)))
     monkeypatch.setattr(cli, "_perm_checks", lambda: ALL_OK)

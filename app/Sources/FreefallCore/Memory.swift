@@ -144,6 +144,11 @@ public enum MemoryPolicy {
     public static func remembers(_ t: TaskUpdated, memoryOn: Bool, firstRun: Bool) -> Bool {
         memoryOn && !firstRun && t.startedByUser && t.state == "active"
     }
+
+    /// Learn a spatial workflow only from a completed, user-started task.
+    public static func learnsRoutine(_ t: TaskUpdated, memoryOn: Bool, firstRun: Bool) -> Bool {
+        memoryOn && !firstRun && t.startedByUser && t.state == "done" && t.routine != nil
+    }
 }
 
 extension JSONEncoder {

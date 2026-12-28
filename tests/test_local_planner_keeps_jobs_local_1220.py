@@ -19,8 +19,8 @@ from freefall.config import Config, load_config
 from freefall.safety import egress
 from freefall.server.session import OVERLAY_CHARS
 
-HOSTED_DECIDER = Config().decider
-HOSTED_STT = Config().stt
+HOSTED_DECIDER = "openai:gpt-6-luna"
+HOSTED_STT = "openai:gpt-4o-mini-transcribe"
 
 
 @pytest.fixture
@@ -35,10 +35,12 @@ def env(monkeypatch, tmp_path):
     return monkeypatch
 
 
-def test_defaults_are_hosted():
-    # The premise: without this fix, both jobs would go to OpenAI.
-    assert HOSTED_DECIDER.startswith("openai:")
-    assert HOSTED_STT.startswith("openai:")
+def test_defaults_are_local():
+    # Local-first defaults: the planner and safety check run on this computer;
+    # the hosted speech default is kept off for a local planner below.
+    assert Config().provider.startswith("ollama:")
+    assert Config().decider == "local"
+    assert HOSTED_DECIDER.startswith("openai:") and HOSTED_STT.startswith("openai:")
 
 
 @pytest.mark.parametrize("provider", ["ollama:qwen3-vl:8b", "lmstudio:m", "vllm:m", "openai-compatible:m"])
@@ -46,6 +48,10 @@ def test_a_local_planner_keeps_the_safety_check_and_voice_local(env, provider):
     if provider.startswith("openai-compatible"):
         env.setenv("FREEFALL_OPENAI_COMPATIBLE_BASE_URL", "http://127.0.0.1:9000/v1")
     cfg = load_config(overrides={"provider": provider})
+    assert (cfg.decider, cfg.stt) == ("local", "off")  # local-first defaults already
+    # The old hosted defaults, present but unnamed, are still switched to this computer.
+    cfg.decider, cfg.stt, cfg.named = HOSTED_DECIDER, HOSTED_STT, frozenset({"provider"})
+    cfg.kept_local = egress.keep_local(cfg)
     assert cfg.decider == "local"
     assert cfg.stt == "off"
     assert len(cfg.kept_local) == 2
@@ -53,26 +59,39 @@ def test_a_local_planner_keeps_the_safety_check_and_voice_local(env, provider):
     assert HOSTED_STT in cfg.kept_local[1]
 
 
+# The strict local-only default refuses a hosted planner, checker or voice
+# model unless the user opts out; these tests are about keep_local (#1220),
+# which only applies to a planner on this computer, so they opt out explicitly.
+OPTED_OUT = {"local_only": False}
+
+
 def test_a_hosted_planner_changes_nothing(env):
-    cfg = load_config(overrides={"provider": "openrouter:google/gemini-3.1-flash-lite"})
+    cfg = load_config(
+        overrides={
+            "provider": "openrouter:google/gemini-3.1-flash-lite",
+            "decider": HOSTED_DECIDER,
+            "stt": HOSTED_STT,
+            **OPTED_OUT,
+        }
+    )
     assert (cfg.decider, cfg.stt, cfg.kept_local) == (HOSTED_DECIDER, HOSTED_STT, [])
 
 
 def test_ollama_on_another_host_is_not_local(env):
     env.setenv("FREEFALL_ALLOW_CLEARTEXT_BASE_URL", "1")
     env.setenv("FREEFALL_OLLAMA_BASE_URL", "http://gpu-box.lan:11434/v1")
-    cfg = load_config(overrides={"provider": "ollama:m"})
+    cfg = load_config(overrides={"provider": "ollama:m", "decider": HOSTED_DECIDER, "stt": HOSTED_STT, **OPTED_OUT})
     assert (cfg.decider, cfg.stt, cfg.kept_local) == (HOSTED_DECIDER, HOSTED_STT, [])
 
 
 def test_a_flag_names_the_job(env):
-    cfg = load_config(overrides={"provider": "ollama:m", "decider": HOSTED_DECIDER, "stt": HOSTED_STT})
+    cfg = load_config(overrides={"provider": "ollama:m", "decider": HOSTED_DECIDER, "stt": HOSTED_STT, **OPTED_OUT})
     assert (cfg.decider, cfg.stt, cfg.kept_local) == (HOSTED_DECIDER, HOSTED_STT, [])
 
 
 def test_a_variable_names_the_job(env):
     env.setenv("FREEFALL_DECIDER", "anthropic:claude-haiku-5-5")
-    cfg = load_config(overrides={"provider": "ollama:m"})
+    cfg = load_config(overrides={"provider": "ollama:m", **OPTED_OUT})
     assert cfg.decider == "anthropic:claude-haiku-5-5"
     assert cfg.stt == "off"
 
@@ -81,7 +100,7 @@ def test_the_user_config_names_the_job(env, tmp_path):
     user = tmp_path / "user.toml"
     user.write_text(f'stt = "{HOSTED_STT}"\n')
     env.setattr(config_mod, "CONFIG_PATHS", [user])
-    cfg = load_config(overrides={"provider": "ollama:m"})
+    cfg = load_config(overrides={"provider": "ollama:m", **OPTED_OUT})
     assert cfg.stt == HOSTED_STT
     assert cfg.decider == "local"
 
@@ -153,6 +172,10 @@ def test_the_brain_start_notes_say_what_was_kept_local(env):
     from freefall.cli import serve_notes
 
     cfg = load_config(overrides={"provider": "ollama:m"})
+    # The local-first defaults already leave the checker and voice local; put
+    # the old hosted defaults back, unnamed, so keep_local has work to report.
+    cfg.decider, cfg.stt, cfg.named = HOSTED_DECIDER, HOSTED_STT, frozenset({"provider"})
+    cfg.kept_local = egress.keep_local(cfg)
     notes = serve_notes(cfg)
     assert notes[:2] == cfg.kept_local
     assert not any("safety checker" in n and "has no key" in n for n in notes)

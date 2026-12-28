@@ -345,6 +345,7 @@ final class AppState: ObservableObject {
     private(set) var reconnectAttempt = 0
     private var reconnectWork: DispatchWorkItem?
     let memory: MemoryStore
+    let spatialMemory: SpatialMemoryStore
     let loginItem: LaunchAtLogin
     let microphones: AudioInputListing
     var pasteboard: PasteboardWriting = SystemPasteboard()
@@ -465,6 +466,7 @@ final class AppState: ObservableObject {
          mic: any MicrophoneStreaming = MicStreamer()) {
         self.defaults = store
         self.memory = memory
+        self.spatialMemory = SpatialMemoryStore(directory: memory.directory)
         self.loginItem = loginItem
         self.microphones = microphones
         self.mic = mic
@@ -483,34 +485,36 @@ final class AppState: ObservableObject {
         }
         mode = InputMode(rawValue: d.string(forKey: "mode") ?? "") ?? .background
         brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
-        if let saved = d.string(forKey: "provider"), saved == "Local" {
-            // The only model ALFRED auto-loads is the small Neo-safe default.
-            // A previously typed 4B/8B model is not kept on this 8 GB Mac.
+        if let saved = d.string(forKey: "provider") {
+            if d.bool(forKey: "providerPickedForMe") {
+                // A previous version auto-picked a hosted provider from a
+                // saved key. Migrate that implicit choice to the free local
+                // model; explicit user choices have providerPickedForMe=false.
+                let local = BrainLaunch.provider(named: "Local")
+                provider = "Local"
+                model = local.defaultModel
+                d.set("Local", forKey: "provider")
+                d.set(local.defaultModel, forKey: "model")
+            } else {
+                provider = saved
+                model = d.string(forKey: "model") ?? BrainLaunch.provider(named: saved).defaultModel
+            }
+        } else if Self.existingInstall(d) {
+            // Older installs without an explicit provider used OpenAI as an
+            // implicit default. Move that implicit choice to local inference.
+            let local = BrainLaunch.provider(named: "Local")
             provider = "Local"
-            model = BrainLaunch.provider(named: "Local").defaultModel
-            d.set(model, forKey: "model")
-        } else if let saved = d.string(forKey: "provider"), saved == "Demo" {
-            provider = "Demo"
-            model = BrainLaunch.provider(named: "Demo").defaultModel
-            d.set(model, forKey: "model")
-        } else if d.string(forKey: "provider") != nil || Self.existingInstall(d) {
-            // Older builds could persist a hosted provider or an implicit
-            // OpenAI fallback. Move those installs to offline Demo first;
-            // the local Ollama discovery step upgrades to Qwen only when the
-            // exact compact model is already installed.
-            provider = "Demo"
-            model = BrainLaunch.provider(named: "Demo").defaultModel
-            d.set("Demo", forKey: "provider")
-            d.set(model, forKey: "model")
+            model = local.defaultModel
+            d.set("Local", forKey: "provider")
+            d.set(local.defaultModel, forKey: "model")
             d.set(true, forKey: "providerPickedForMe")
         } else {
-            // No model has been chosen: stay in offline Demo until the exact
-            // compact local model is found by the Ollama discovery step.
+            // A fresh install uses the local multimodal default. The follow-up
+            // loop only checks whether that exact model is already pulled.
             let first = ModelChoice.firstWorking(keySaved: { AppState.keyPresence.has($0) }, chatgpt: .unchecked,
                                                  ollamaModels: [])
             provider = first.provider
             model = first.model
-            // didSet does not run in init: persist the offline-first choice.
             d.set(first.provider, forKey: "provider")
             d.set(first.model, forKey: "model")
             d.set(true, forKey: "providerPickedForMe")
@@ -1036,6 +1040,7 @@ final class AppState: ObservableObject {
                 return
             }
             self.rememberedTaskIDs.removeAll()
+            self.learnedRoutineTaskIDs.removeAll()
             if !self.firstLook { self.sendMemory() }  // before any queued request, so its plan gets it
             let queued = self.pendingText
             self.pendingText.removeAll()
@@ -1534,16 +1539,24 @@ final class AppState: ObservableObject {
         answerNote = !ok ? "Insert did not run" : dryRun ? "Dry run: planned, nothing typed" : "Inserted"
     }
 
-    /// Task ids of this session already in memory (ids restart per brain session).
+    /// Task ids already learned from this brain session; ids restart on reconnect.
     var rememberedTaskIDs = Set<String>()
+    var learnedRoutineTaskIDs = Set<String>()
 
     func remember(task: String) {
         memory.record(task: task)
         sendMemory()
     }
 
-    /// The planner context for the brain: the memory when on, else "".
-    var memoryContext: String { companion.memoryEnabled ? memory.context() : "" }
+    /// The planner context for the brain. Workflow hints are first so the
+    /// 2,000-character wire cap cannot silently discard all spatial memory.
+    var memoryContext: String {
+        guard companion.memoryEnabled else { return "" }
+        let workflows = spatialMemory.context()
+        let recent = memory.context().prefixScalars(1_250)
+        return [workflows, recent].filter { !$0.isEmpty }.joined(separator: "\n")
+            .prefixScalars(WireLimits.memoryChars)
+    }
 
     func sendMemory() {
         guard status == .connected else { return }
@@ -1552,6 +1565,8 @@ final class AppState: ObservableObject {
 
     func clearMemory() {
         try? memory.clear()
+        try? spatialMemory.clear()
+        learnedRoutineTaskIDs.removeAll()
         sendMemory()
         objectWillChange.send()
     }
@@ -1564,6 +1579,14 @@ final class AppState: ObservableObject {
         if MemoryPolicy.remembers(t, memoryOn: companion.memoryEnabled, firstRun: forcedMode != nil),
            rememberedTaskIDs.insert(t.task_id).inserted {
             remember(task: t.title)
+        }
+        let routineKey = "\(brainSession ?? "session")|\(t.task_id)"
+        if MemoryPolicy.learnsRoutine(t, memoryOn: companion.memoryEnabled, firstRun: forcedMode != nil),
+           !learnedRoutineTaskIDs.contains(routineKey),
+           let plan = t.routine,
+           spatialMemory.record(task: t.title, plan: plan) {
+            learnedRoutineTaskIDs.insert(routineKey)
+            sendMemory()
         }
         HistoryStore.save(tasks, session: brainSession)
         demoProgress(t)

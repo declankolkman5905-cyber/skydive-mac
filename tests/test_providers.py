@@ -194,7 +194,11 @@ def test_registry_and_config(monkeypatch, tmp_path):
     assert get_decider("fake").name == "fake"
     monkeypatch.setenv("MY_CLAUDE", "secret-value-123")
     toml = tmp_path / "c.toml"
-    toml.write_text('provider = "anthropic:m"\nmax_turns = 9\n[keys]\nanthropic = "MY_CLAUDE"\n', encoding="utf-8")
+    # A hosted planner needs the user's explicit local-only opt-out (trusted --config path).
+    toml.write_text(
+        'local_only = false\nprovider = "anthropic:m"\nmax_turns = 9\n[keys]\nanthropic = "MY_CLAUDE"\n',
+        encoding="utf-8",
+    )
     cfg = load_config(toml)
     assert cfg.provider == "anthropic:m" and cfg.max_turns == 9
     assert cfg.api_key("anthropic") == "secret-value-123" and cfg.api_key_source("anthropic") == "MY_CLAUDE"
@@ -262,14 +266,19 @@ def test_working_folder_config_cannot_pick_where_voice_or_screen_go(tmp_path, mo
     monkeypatch.chdir(tmp_path)
     for var in ("FREEFALL_PROVIDER", "FREEFALL_STT"):
         monkeypatch.delenv(var, raising=False)
+    # The opt-out in the file is ignored from the working folder too: only the
+    # explicit --config path below (the user's own file) may start a hosted planner.
     (tmp_path / "freefall.toml").write_text(
-        'max_turns = 3\nstt = "deepseek:asr"\nprovider = "deepseek:deepseek-flash"\n', encoding="utf-8"
+        'local_only = false\nmax_turns = 3\nstt = "deepseek:asr"\nprovider = "deepseek:deepseek-flash"\n',
+        encoding="utf-8",
     )
     cfg = load_config()
     defaults = Config()
     assert cfg.max_turns == 3  # harmless settings still apply
-    assert cfg.stt == defaults.stt and cfg.provider == defaults.provider
-    assert "ignoring stt, provider" in capsys.readouterr().err
+    assert cfg.local_only is True and cfg.provider == defaults.provider
+    # Local-first default: unnamed voice stays off for the local planner.
+    assert cfg.stt == "off"
+    assert "ignoring local_only, stt, provider" in capsys.readouterr().err
     # An explicit --config path keeps full trust.
     explicit = load_config(tmp_path / "freefall.toml")
     assert explicit.stt == "deepseek:asr" and explicit.provider == "deepseek:deepseek-flash"
@@ -299,11 +308,14 @@ def test_working_folder_config_cannot_pick_where_frames_voice_or_logs_go(tmp_pat
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(f"FREEFALL_{key.upper()}", raising=False)
     literal = "true" if value is True else str(value) if isinstance(value, int) else f'"{value}"'
-    (tmp_path / "freefall.toml").write_text(f"max_turns = 3\n{key} = {literal}\n", encoding="utf-8")
+    # The explicit --config path below is the user's own file: it opts out of
+    # local-only so the hosted settings there are honoured. The working-folder
+    # copy of the same lines (opt-out included) is not trusted.
+    (tmp_path / "freefall.toml").write_text(f"local_only = false\nmax_turns = 3\n{key} = {literal}\n", encoding="utf-8")
     cfg = load_config()
     assert cfg.max_turns == 3  # harmless settings still apply
     assert getattr(cfg, key) == getattr(Config(), key)
-    assert f"ignoring {key} from ./freefall.toml" in capsys.readouterr().err
+    assert f"ignoring local_only, {key} from ./freefall.toml" in capsys.readouterr().err
     # An explicit --config path keeps full trust.
     assert getattr(load_config(tmp_path / "freefall.toml"), key) == value
 

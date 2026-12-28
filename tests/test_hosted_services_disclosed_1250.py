@@ -27,18 +27,21 @@ from freefall import server as server_mod
 from freefall.config import Config
 from freefall.server.dispatch import MissingKey
 
-HOSTED_DECIDER = Config().decider
-HOSTED_STT = Config().stt
+HOSTED_DECIDER = "openai:gpt-6-luna"
+HOSTED_STT = "openai:gpt-4o-mini-transcribe"
 PLANNER = "anthropic:claude-sonnet-5"
 
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    """No user config, no FREEFALL_/FREEFALL_ variables; OpenAI and Anthropic keys set."""
+    """A user config that explicitly opts out of the local-only default (a hosted planner is
+    refused otherwise); no FREEFALL_* variables; OpenAI and Anthropic keys set."""
     for name in list(os.environ):
         if name.startswith(("FREEFALL_", "FREEFALL_")):
             monkeypatch.delenv(name)
-    monkeypatch.setattr(config_mod, "CONFIG_PATHS", [tmp_path / "none.toml"])
+    opt_out = tmp_path / "user.toml"
+    opt_out.write_text("local_only = false\n")
+    monkeypatch.setattr(config_mod, "CONFIG_PATHS", [opt_out])
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-not-real")
@@ -58,21 +61,47 @@ def serve_config(env, *argv):
     return seen["cfg"]
 
 
-def test_the_premise_a_key_in_the_shell_picks_openai(env):
+def test_the_premise_a_key_in_the_shell_keeps_the_checker_local(env):
+    # A key in the shell does not put OpenAI in the brain's jobs: with the
+    # local-only opt-out the planner is the only hosted service, the unnamed
+    # checker stays the offline 'local' one and voice stays off.
     cfg = serve_config(env)
-    assert (cfg.decider, cfg.stt) == (HOSTED_DECIDER, HOSTED_STT)
+    assert (cfg.decider, cfg.stt) == ("local", "off")
+    # A hosted checker or voice model runs only when the user names it.
+    named = serve_config(env, "--decider", HOSTED_DECIDER, "--stt", HOSTED_STT)
+    assert (named.decider, named.stt) == (HOSTED_DECIDER, HOSTED_STT)
     assert HOSTED_DECIDER.startswith("openai:") and HOSTED_STT.startswith("openai:")
 
 
 def test_only_named_hosted_keeps_unnamed_jobs_on_this_computer(env, capsys):
-    cfg = serve_config(env, "--only-named-hosted")
+    # The bundled Windows brain starts with the shell's keys in its environment.
+    # The local-first defaults already leave the unnamed checker and voice
+    # local; the flag does the same for a Config that still carries the old
+    # hosted defaults (what it was written for).
+    seen = {}
+
+    async def fake_serve(host, port, cfg):
+        seen["cfg"] = cfg
+
+    env.setattr(server_mod, "serve", fake_serve)
+    env.setattr(
+        cli,
+        "_config_from_args",
+        lambda args: Config(provider=PLANNER, decider=HOSTED_DECIDER, stt=HOSTED_STT),
+    )
+    args = cli.build_parser().parse_args(["serve", "--provider", PLANNER, "--only-named-hosted"])
+    assert args.func(args) in (None, 0)
+    cfg = seen["cfg"]
     assert (cfg.provider, cfg.decider, cfg.stt) == (PLANNER, "local", "off")
     out = capsys.readouterr().out
     assert (
-        f"note: this brain sends data only to hosted services you named, so the safety check uses the offline 'local' checker instead of {HOSTED_DECIDER}"
-        in out
+        "note: this brain sends data only to hosted services you named, so the safety check uses the offline "
+        f"'local' checker instead of {HOSTED_DECIDER}" in out
     )
-    assert f"push to talk does not send your voice to {HOSTED_STT}" in out
+    assert (
+        "note: this brain sends data only to hosted services you named, so push to talk does not send your voice to "
+        f"{HOSTED_STT}" in out
+    )
     assert "Settings > Voice" not in out  # the Windows client has no Settings window
 
 
@@ -85,7 +114,7 @@ def test_only_named_hosted_keeps_what_the_user_named(env):
 
 def test_only_named_hosted_keeps_the_config_files_choice(env, tmp_path):
     path = tmp_path / "config.toml"
-    path.write_text(f'decider = "{HOSTED_DECIDER}"\n')
+    path.write_text(f'local_only = false\ndecider = "{HOSTED_DECIDER}"\n')
     env.setattr(config_mod, "CONFIG_PATHS", [path])
     cfg = serve_config(env, "--only-named-hosted")
     assert (cfg.decider, cfg.stt) == (HOSTED_DECIDER, "off")
@@ -105,7 +134,10 @@ def test_the_apps_brain_without_an_openai_key_reports_no_openai_job(env, capsys)
         seen["cfg"] = cfg
 
     env.setattr(server_mod, "serve", fake_serve)
-    args = cli.build_parser().parse_args(["serve", "--provider", "openrouter:google/gemini-3.1-flash-lite"])
+    # The hosted speech default of old configs, named here; its OpenAI key is missing.
+    args = cli.build_parser().parse_args(
+        ["serve", "--provider", "openrouter:google/gemini-3.1-flash-lite", "--stt", HOSTED_STT]
+    )
     args.func(args)
     cfg = seen["cfg"]
     assert (cfg.decider, cfg.stt) == ("local", "off")
@@ -126,9 +158,10 @@ def test_speech_to_text_turned_off_stays_off_with_a_deepseek_planner(env):
     args = cli.build_parser().parse_args(["serve", "--provider", "deepseek:deepseek-v4", "--only-named-hosted"])
     args.func(args)
     assert seen["cfg"].stt == "off"
-    # Without the flag, a missing OpenAI key still gives DeepSeek's own speech-to-text.
+    # Without the flag, a missing OpenAI key still gives DeepSeek's own speech-to-text
+    # for a named hosted speech model (the old hosted default; the local-first default is "off").
     env.delenv("OPENAI_API_KEY")
-    args = cli.build_parser().parse_args(["serve", "--provider", "deepseek:deepseek-v4"])
+    args = cli.build_parser().parse_args(["serve", "--provider", "deepseek:deepseek-v4", "--stt", HOSTED_STT])
     args.func(args)
     assert seen["cfg"].stt == "deepseek:asr"
 

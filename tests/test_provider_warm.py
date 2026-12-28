@@ -92,7 +92,11 @@ async def run_task(ws, text="open a new Safari tab"):
 
 
 def config(codex):
-    return Config(provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"))
+    # Choosing the ChatGPT plan is itself the opt-out from local-only: it sends the
+    # task to the user's Codex CLI (stubbed here).
+    return Config(
+        provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"), local_only=False
+    )
 
 
 START_S = 2.0  # the stub app-server's injected start

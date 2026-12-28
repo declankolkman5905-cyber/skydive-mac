@@ -20,7 +20,7 @@ def test_local_servers_requires_200_openai_json_and_skips_loopback_proxy(monkeyp
             return httpx.Response(200, text="<html>not an openai server</html>")
         raise AssertionError(f"unexpected port {port}")
 
-    cfg = Config()
+    cfg = Config(provider="openrouter:anthropic/claude-haiku-5.5")
     status = dict(asyncio.run(_local_servers(cfg, transport=httpx.MockTransport(handler))))
     assert status["ollama"] == f"reachable at {cfg.base_url('ollama')} (1 models)"
     assert status["lmstudio"] == f"HTTP 403 ({cfg.base_url('lmstudio')})"
@@ -63,7 +63,7 @@ def test_local_servers_sends_bearer_auth_when_ollama_api_key_is_set(monkeypatch)
             return httpx.Response(200, json={"object": "list", "data": [{"id": "qwen"}]})
         return httpx.Response(503, text="down")
 
-    cfg = Config()
+    cfg = Config(provider="openrouter:anthropic/claude-haiku-5.5")
     status_no_key = dict(asyncio.run(_local_servers(cfg, transport=httpx.MockTransport(handler))))
     assert seen_headers[11434] is None
     assert status_no_key["ollama"] == f"HTTP 401 ({cfg.base_url('ollama')})"

@@ -226,6 +226,7 @@ def test_app_session_writes_no_typed_value(monkeypatch, tmp_path, capfd):
         data_dir=str(tmp_path),
         runs_dir=str(tmp_path / "runs"),
         log_sessions=True,
+        local_only=False,  # the test swaps in a hosted stand-in planner spec ("openrouter:test/planner")
     )
     sent, asked = [], []
 

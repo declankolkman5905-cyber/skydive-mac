@@ -313,7 +313,15 @@ class NoNetwork:
 async def client(mode="dry-run", **cfg):
     # A real provider and decider spec with no key set: instant commands must
     # not need either.
-    config = Config(**{"provider": "openai:gpt-6-luna", "decider": "openai:gpt-6-luna", "stt": "fake:search", **cfg})
+    config = Config(
+        **{
+            "provider": "openai:gpt-6-luna",
+            "decider": "openai:gpt-6-luna",
+            "stt": "fake:search",
+            "local_only": False,  # hosted specs with no key: instant commands must not need a model
+            **cfg,
+        }
+    )
     hub = Hub(config, owner_token=APP_OWNER_TOKEN)  # the app that started the brain
     with socket_dir() as tmp:
         async with ws_connection(hub.websocket, tmp + "/ws") as ws:

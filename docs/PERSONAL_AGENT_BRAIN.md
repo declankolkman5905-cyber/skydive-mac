@@ -47,17 +47,17 @@ The Python brain is not separate from the Mac app: it plans, but the native Mac 
 
 The first development target is the MacBook Neo with 8 GB unified memory. Treat this as a constrained local-inference device, not a workstation. Model weights, the context cache, screenshots, macOS and the rest of the app all compete for the same memory.
 
-- Start with exactly one local multimodal reasoning model: Qwen3.5 2B Q4_K_M, about 1.9 GB. It supports text, image input, tools, and built-in thinking. Do not install a second text or vision model by default. A model's disk download size is not its full runtime memory requirement.
+- Start with exactly one local multimodal reasoning model: Qwen3.5 2B, about 1.9 GB. It supports text, image input, tools, and built-in thinking. Do not install a second text or vision model by default. A model's disk download size is not its full runtime memory requirement.
 - Keep the context window modest, avoid loading multiple models at once, and unload/swap models deliberately.
 - Use deterministic routing, Accessibility metadata and small tools for work that does not need a large model.
 - Do not download 8B+ models for this machine by default. Benchmark memory pressure, responsiveness, task success and screenshot accuracy before choosing a default.
-- The **brain's total model download budget is strictly under 15 GB**, not a target. Start with about 1.9 GB for the single Qwen3.5 2B Q4_K_M model. Do not add separate text, embedding, speech or second vision models by default. Model downloads are never automatic. Count every model weight and model cache used by the brain against the 15 GB limit; remove old weights when replacing models. Disk capacity does not increase unified memory.
+- The **brain's total model download budget is strictly under 15 GB**, not a target. Start with about 1.9 GB for the single Qwen3.5 2B model. Do not add separate text, embedding, speech or second vision models by default. Model downloads are never automatic. Count every model weight and model cache used by the brain against the 15 GB limit; remove old weights when replacing models. Disk capacity does not increase unified memory.
 
 The profile should remain configurable so a future Mac with more unified memory can unlock larger models without changing the agent architecture.
 
 ## Strict local-only profile
 
-The strict `local_only = true` profile is the default in ALFRED. Keep a loopback planner such as `provider = "ollama:qwen3.5:2b-q4_K_M"`. The trusted user config may explicitly opt out, but the working-directory `./freefall.toml` cannot disable this protection.
+The strict `local_only = true` profile is the default in ALFRED. Keep a loopback planner such as `provider = "ollama:qwen3.5:2b"`. The trusted user config may explicitly opt out, but the working-directory `./freefall.toml` cannot disable this protection.
 
 When enabled, the brain refuses hosted planner, decider and Live backends, including provider overrides from the owner app. It replaces a hosted safety decider with the offline checker, disables hosted speech-to-text, and turns off hosted pointer and screenshot-grounding helpers. Cloud Live mode is refused because the current Live backends are not an on-device voice-and-screen model. There is no silent cloud fallback.
 
@@ -65,7 +65,7 @@ This is a model-data privacy fence, not a system-wide network firewall: a user-i
 
 ## Free local reasoning profile
 
-Use Qwen3.5 2B Q4_K_M as the single local planner. Its Ollama build is multimodal (text and images), supports tool use and includes a built-in thinking mode. The Ollama quantization is about 1.9 GB and uses the Apache 2.0 license. The model is downloaded once by the user; it does not need an API key or paid inference service.
+Use Qwen3.5 2B as the single local planner. Its Ollama build is multimodal (text and images), supports tool use and includes a built-in thinking mode. The Ollama quantization is about 1.9 GB and uses the Apache 2.0 license. The model is downloaded once by the user; it does not need an API key or paid inference service.
 
 The brain enables Qwen3.5 thinking by default, while leaving other Ollama models in their previous fast/no-thinking mode unless explicitly configured. The command parser already discards lines inside `<think>...</think>` and only dispatches the final answer, so scratch reasoning cannot accidentally execute draft actions.
 

@@ -32,7 +32,7 @@ def output_budget(model: str, max_tokens: int) -> int:
     m = CLAUDE_GENERATION.search(model)
     if m and int(m.group(1)) < 5:
         return max_tokens
-    return max(max_tokens, min(max_tokens + THINKING_HEADROOM, MAX_OUTPUT_CAP))
+    return min(max_tokens + THINKING_HEADROOM, MAX_OUTPUT_CAP)
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:

@@ -268,6 +268,8 @@ extension OnboardingView {
                        value: showManual ? "Open" : "Closed")
             if showManual {
                 VStack(alignment: .leading, spacing: 10) {
+                    Text("Local Ollama runs on this Mac without per-token fees. Hosted providers may charge for every request; choose one only if you deliberately want paid cloud inference.")
+                        .font(.footnote).foregroundStyle(OB.ink2)
                     OBSegments(label: "Provider", options: Self.manualProviders,
                                selection: Binding(get: { state.provider }, set: { pick($0) }))
                     if Self.manualProviders.contains(where: { $0.value == state.provider }) {
@@ -277,8 +279,8 @@ extension OnboardingView {
                         } else {
                             keyRow
                         }
-                        Text("Qwen3.5 2B Q4_K_M · about 1.9 GB · image input and built-in reasoning")
-                            .font(.system(.callout, weight: .semibold, design: .rounded)).foregroundStyle(OB.ink)
+                        Text("Qwen3.5 2B · about 2.7–3.1 GB · image input and built-in reasoning")
+                            .font(.system(.callout, design: .rounded, weight: .semibold)).foregroundStyle(OB.ink)
                         Text(dataLine(state.provider)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
                         Text("Runs on this Mac. No paid API, account or extra text model.")
                             .font(.callout).foregroundStyle(OB.ink2)

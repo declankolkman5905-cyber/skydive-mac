@@ -30,6 +30,7 @@ from freefall.server.dispatch import DryRunOnly, WireSink
 from freefall.server.session import HEADER, Session
 
 FAKE_OR_KEY = "sk-or-v1-" + "x" * 24  # synthetic, built at runtime
+HOSTED_STT = "openai:gpt-4o-mini-transcribe"  # a hosted speech model the user (or an old config) named
 ALL_OK = [
     ("Screen Recording", "ok", ""),
     ("Input Monitoring", "ok", ""),
@@ -57,7 +58,7 @@ def test_doctor_all_good(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "x")
     monkeypatch.setenv("OPENAI_API_KEY", "x")
-    assert doctor_fixes(ALL_OK, {"openrouter", "openai"}, set(), Config()) == []
+    assert doctor_fixes(ALL_OK, {"openrouter", "openai"}, {"ollama"}, Config()) == []
     assert doctor_notes(Config()) == []
 
 
@@ -70,10 +71,11 @@ def test_doctor_explains_missing_permissions_and_keys(monkeypatch):
     assert "Screen Recording is off" in text and "turn on Terminal" in text
     assert "Privacy_ScreenCapture" in text
     assert "Microphone is blocked for Terminal" in text
-    assert "No model is reachable" in text and "fake:demo" in text
+    assert "The configured model ollama:qwen3.5:2b runs on Ollama" in text and "ollama pull qwen3.5:2b" in text
     assert not any("MISSING" in f for f in fixes)
-    assert "offline 'local' checker" in doctor_notes(Config())[0]
-    assert "set OPENAI_API_KEY" in doctor_notes(Config())[0]
+    hosted_decider = Config(decider="openai:gpt-6-luna")
+    assert "offline 'local' checker" in doctor_notes(hosted_decider)[0]
+    assert "set OPENAI_API_KEY" in doctor_notes(hosted_decider)[0]
     # A Gemini Decision checker names the key it reads.
     note = doctor_notes(Config(decider="gemini-decision"))[0]
     assert "gemini-decision has no key" in note and "set GEMINI_API_KEY" in note and "OPENAI" not in note
@@ -94,7 +96,9 @@ def test_doctor_local_server_counts_as_a_model(monkeypatch):
 
 def test_serve_falls_back_to_local_decider(monkeypatch):
     _clear_keys(monkeypatch)
-    cfg = Config(provider="fake:demo", decider="openai:gpt-6-luna")
+    # The local-first default already leaves push to talk off; this is a named
+    # hosted speech model whose key is missing.
+    cfg = Config(provider="fake:demo", decider="openai:gpt-6-luna", stt=HOSTED_STT)
     notes = serve_notes(cfg)
     assert cfg.decider == "local" and "offline" in notes[0]
     # public #1250: the speech-to-text without its key is off too, said once.
@@ -127,22 +131,24 @@ def test_openai_responses_key(monkeypatch, env):
 def test_serve_dictates_with_deepseek_only_when_it_is_the_planner(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "x")
-    cfg = Config(provider="deepseek:deepseek-flash", decider="local")
+    cfg = Config(provider="deepseek:deepseek-flash", decider="local", stt=HOSTED_STT)
     assert any("deepseek:asr" in n for n in serve_notes(cfg)) and cfg.stt == "deepseek:asr"
-    other = Config(provider="fake:demo", decider="local")  # voice never goes to a vendor the app did not name
+    other = Config(
+        provider="fake:demo", decider="local", stt=HOSTED_STT
+    )  # voice never goes to a vendor the app did not name
     serve_notes(other)
     assert other.stt == "off"  # no OpenAI key: off, not DeepSeek (public #1250)
     monkeypatch.setenv("OPENAI_API_KEY", "x")
-    cfg = Config(provider="deepseek:deepseek-flash", decider="local")
+    cfg = Config(provider="deepseek:deepseek-flash", decider="local", stt=HOSTED_STT)
     serve_notes(cfg)
-    assert cfg.stt == Config().stt
+    assert cfg.stt == HOSTED_STT  # its key is there now: the named model stays
 
 
 def test_serve_says_where_the_key_came_from(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_OR_KEY)
     monkeypatch.setenv("FREEFALL_APP_KEYS", "OPENROUTER_API_KEY")
-    notes = serve_notes(Config(provider="openrouter:x/y", decider="local"))
+    notes = serve_notes(Config(provider="openrouter:x/y", decider="local", stt=HOSTED_STT))
     assert notes[-1] == "model openrouter:x/y uses OPENROUTER_API_KEY, from Freefall.app (Keychain)"
     assert len(notes) == 2 and "push to talk is off" in notes[0]  # no OpenAI key for speech (public #1250)
     assert not any("sk-or" in n for n in notes)
@@ -391,7 +397,9 @@ def test_cli_live_without_a_terminal_aborts_cleanly(monkeypatch, capsys):
 
     monkeypatch.setattr("builtins.input", no_tty)
     monkeypatch.setattr("freefall.cli._run_async", fail_run)
-    assert main(["run", "--live", "--provider", "openai:gpt-test", "--text", "hi"]) == 2
+    # The local-first planner reaches the live confirmation; a hosted provider
+    # would need the user's local-only opt-out first.
+    assert main(["run", "--live", "--provider", "ollama:qwen3.5:2b", "--text", "hi"]) == 2
     assert "no terminal" in capsys.readouterr().out
 
 

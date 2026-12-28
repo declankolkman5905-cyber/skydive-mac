@@ -636,7 +636,9 @@ def test_live_mode_is_refused_while_voice_stays_on_the_mac():
             self.sent.append(json.loads(msg))
 
     async def run():
-        s = Session(Config(stt="whisper-local", live_provider="gemini-live:gemini-4-live"), ws=WS())
+        # The user opted out of local-only: this test covers the voice-stays-local refusal (#1237),
+        # which otherwise sits behind the local-only live-provider fence.
+        s = Session(Config(stt="whisper-local", live_provider="gemini-live:gemini-4-live", local_only=False), ws=WS())
         with pytest.raises(ValueError, match="voice stays on this Mac"):
             await s.live_start()
         assert s.live is None
@@ -661,7 +663,7 @@ def test_live_refusal_names_the_speech_model_in_use():
 
     async def run():
         ws = WS()
-        s = Session(Config(stt="whisper:small", live_provider="gemini-live:gemini-4-live"), ws=ws)
+        s = Session(Config(stt="whisper:small", live_provider="gemini-live:gemini-4-live", local_only=False), ws=ws)
         with pytest.raises(ValueError):
             await s.live_start()
         assert s.live is None
@@ -686,7 +688,13 @@ def test_instant_commands_never_open_live_while_voice_stays_local():
             self.sent.append(json.loads(msg))
 
     async def run():
-        cfg = Config(stt="whisper-local", live_provider="gemini-live:gemini-4-live", decider="local", max_seconds=0.5)
+        cfg = Config(
+            stt="whisper-local",
+            live_provider="gemini-live:gemini-4-live",
+            decider="local",
+            max_seconds=0.5,
+            local_only=False,  # reach the voice-stays-local refusal (#1237), not the local-only fence
+        )
         s = Session(cfg, ws=WS())
         task = await s.start("scroll down")
         assert task and s.job is not None

@@ -3,20 +3,21 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-/// A fresh install starts on the free local vision model if it is installed,
-/// or stays in offline Demo mode until it is. Saved API keys and ChatGPT
-/// sign-in never trigger a paid provider automatically. Existing installs
-/// keep the provider they explicitly chose.
+/// A fresh install chooses the one approved local Ollama model. It never
+/// picks a hosted model just because an API key or CLI sign-in exists.
 extension AppState {
-    /// At launch, check only the local Ollama model list. No hosted provider
-    /// or ChatGPT plan is ever selected automatically.
+    /// At launch, inspect only Ollama on loopback so the app can recognize the
+    /// approved model if it is already installed. This never checks cloud sign-in,
+    /// calls a hosted provider, or downloads model weights.
     func pickFirstModel(then done: @escaping () -> Void) {
         guard providerPickedForMe else { done(); return }
+        let initial = ModelChoice.firstWorking(keySaved: keyIsSaved, chatgpt: .unchecked, ollamaModels: [])
+        applyFirstModel(initial)
         guard ModelChoice.mayImprove(provider: provider) else { done(); return }
         listOllamaModels { [weak self] models in
             guard let self else { done(); return }
             if self.providerPickedForMe {
-                self.applyFirstModel(ModelChoice.firstWorking(keySaved: self.keyIsSaved, chatgpt: self.chatgptSignIn,
+                self.applyFirstModel(ModelChoice.firstWorking(keySaved: self.keyIsSaved, chatgpt: .unchecked,
                                                               ollamaModels: models))
             }
             done()

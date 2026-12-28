@@ -13,7 +13,9 @@ from freefall.server.session import LiveStartError
 
 
 def _cfg(**kw):
-    base = dict(provider="fake:demo", decider="local", live_provider="gemini-live:gemini-4-live")
+    # The user's explicit local-only opt-out: these tests cover the #957 allowlist
+    # layer; the strict local-only fence on top of it is tested in test_local_only_profile.
+    base = dict(provider="fake:demo", decider="local", live_provider="gemini-live:gemini-4-live", local_only=False)
     base.update(kw)
     return Config(**base)
 

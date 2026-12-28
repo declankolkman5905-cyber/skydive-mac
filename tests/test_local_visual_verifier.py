@@ -13,7 +13,7 @@ from test_brain import make
     [
         ("YES", 0.9),
         ("yes.", 0.9),
-        ("<think>reasoning that is not the answer</think>\\nYES", 0.9),
+        ("<think>reasoning that is not the answer</think>\nYES", 0.9),
         ("NO", 0.1),
         ("no.", 0.1),
         ("UNCERTAIN", None),
@@ -29,7 +29,7 @@ def test_visual_verdict_parser_is_exact_and_fails_closed(reply, expected):
 def test_completion_verification_reuses_the_local_planner_and_screenshot():
     brain, provider, backend, decider = make('done "The document is saved."', verify_done=True)
     provider.name = LOCAL_VISUAL_VERIFY_MODEL
-    provider.scripts = ["<think>Check for a saved-state indicator.</think>\\nYES"]
+    provider.scripts = ["<think>Check for a saved-state indicator.</think>\nYES"]
     decider.name = "local"
     brain.task = "Save the document"
 
@@ -46,7 +46,7 @@ def test_completion_verification_reuses_the_local_planner_and_screenshot():
 def test_non_verdict_model_output_never_confirms_completion():
     brain, provider, backend, decider = make('done "The task is finished."', verify_done=True)
     provider.name = LOCAL_VISUAL_VERIFY_MODEL
-    provider.scripts = ['click 200 200\\ndone "finished"']
+    provider.scripts = ['click 200 200\ndone "finished"']
     decider.name = "local"
 
     verdict = asyncio.run(brain._verify_done("The task is finished."))

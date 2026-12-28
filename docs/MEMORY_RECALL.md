@@ -30,9 +30,18 @@ At the start of each task, the brain asks local Ollama for one embedding of the 
 
 The excerpts never go into run logs. The existing safety gate and executor are unchanged.
 
+## Spatial workflow memory
+
+The Mac app can also remember successful workflows without an embedding model. When Memory is enabled, only a completed task explicitly started by the user may teach a routine. Each saved routine contains the target app, task label, and safe accessibility action/role/label references. It never saves screen coordinates, screenshots, control values or arbitrary typed text.
+
+The file is `~/.freefall/spatial-memory.json`, stored in the same private folder as the other memory files (folder 0700, file 0600). At most 16 routines are kept; a short summary of the three newest is shared with the selected planner. These hints are stale references, not commands: ALFRED must find controls again in the current screenshot/accessibility tree, and plan normally if a control moved, changed or is ambiguous. The ordinary safety gate and confirmation rules still apply.
+
+Turning Memory off stops learning and sharing workflow hints. **Clear memory** deletes both ordinary memory and spatial workflow memory. No embedding model, extra model download, package or cloud service is required.
+
 ## Privacy and cost
 
-- Excerpts go only to the planner model you configured. If your planner is a hosted provider with an API key, the excerpts are sent to that provider, like your task and screenshots. With a local planner (Ollama or Demo), they stay on this Mac.
+- Excerpts go only to the planner model you configured. If your planner is a hosted provider, the excerpts are sent to that provider, like your task and screenshots. With the local Ollama planner, they stay on this Mac.
+- This embedding-based memory index requires a separate local embedding model (`nomic-embed-text`). It is optional and is **not** part of ALFRED's one-model default. Do not install it under the 15 GB model budget unless the user explicitly approves the extra model.
 - Nothing is uploaded just by enabling the setting. No index is built automatically, no model is downloaded, and no packages or model weights are added.
 - If there is no index, nothing matches, or local Ollama is not running, the task runs with no memory hints.
 - `freefall-extras memory clear` deletes the local index, and `memory_hints = false` turns the feature off again.

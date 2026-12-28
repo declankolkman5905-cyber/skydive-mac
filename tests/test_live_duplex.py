@@ -85,7 +85,10 @@ def pcm(n, value=1000):
 
 def test_default_live_model_is_gemini_live_1():
     assert DEFAULT_LIVE == "gemini-live:gemini-live-1"
-    assert Config().live_provider == "gemini-live:gemini-live-1"
+    # Local-first: the config names no Live model until the user turns Live on;
+    # when no spec is given, Live still means gemini-live-1.
+    assert Config().live_provider == ""
+    assert fallbacks("") == ("gemini-live:gemini-4-live",)
 
 
 def test_fallbacks_stay_with_the_same_company():

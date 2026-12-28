@@ -36,7 +36,10 @@ def test_a_usable_spec_still_builds():
 
 def test_the_run_command_reports_a_bad_provider_without_a_traceback(tmp_path, capsys, monkeypatch):
     monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path / "data"))
-    rc = main(["run", "--text", "hi", "--provider", "openrouter:"])
+    conf = tmp_path / "c.toml"
+    # Explicit local-only opt-out: a hosted provider spec is what is being reported on here.
+    conf.write_text("local_only = false\n")
+    rc = main(["run", "--config", str(conf), "--text", "hi", "--provider", "openrouter:"])
     err = capsys.readouterr().err
     assert rc == 2
     assert "error:" in err

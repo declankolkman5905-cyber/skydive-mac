@@ -32,10 +32,9 @@ def test_typed_request_without_key_says_no_key_for_the_provider(monkeypatch):
     _clear_keys(monkeypatch)
 
     async def run():
-        async with _session(Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local"), "dry-run") as (
-            ws,
-            s,
-        ):
+        # Explicit local-only opt-out: a hosted provider with no key is what is checked here.
+        cfg = Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local", local_only=False)
+        async with _session(cfg, "dry-run") as (ws, s):
             await _send(ws, "input.text.append", text="open the Downloads folder in Finder")
             err = await _next_error(ws)
             assert err["code"] == "missing_key"
@@ -51,7 +50,12 @@ def test_spoken_request_without_key_says_no_key_not_speech_failure(monkeypatch):
     _clear_keys(monkeypatch)
 
     async def run():
-        cfg = Config(provider="anthropic:claude-haiku-5-5", decider="local", stt="fake:open the Downloads folder")
+        cfg = Config(
+            provider="anthropic:claude-haiku-5-5",
+            decider="local",
+            stt="fake:open the Downloads folder",
+            local_only=False,
+        )
         async with _session(cfg, "dry-run") as (ws, s):
             await s.listen(SPEECH)
             err = await _next_error(ws)
@@ -83,7 +87,7 @@ def test_the_missing_key_fix_fits_the_clients_platform(monkeypatch, platform, me
     _clear_keys(monkeypatch)
 
     async def run():
-        cfg = Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local")
+        cfg = Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local", local_only=False)
         async with _session(cfg, "dry-run") as (ws, s):
             s.platform = platform  # as session.create sets it for that client
             await _send(ws, "input.text.append", text="write a short reply to this email")

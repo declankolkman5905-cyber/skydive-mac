@@ -122,6 +122,34 @@ def test_target_matching_returns_no_choice_for_ambiguous_candidates():
     assert a.choice is None
 
 
+@pytest.mark.parametrize(
+    ("utterance", "options", "expected"),
+    [
+        ("open settings", ["System Preferences", "Security"], "System Preferences"),
+        ("find the file", ["Search", "Downloads"], "Search"),
+        ("go to the previous page", ["Back", "Next"], "Back"),
+        ("continue to the next step", ["Back", "Continue"], "Continue"),
+        ("close the popup", ["Dismiss", "Save"], "Dismiss"),
+        ("reload the page", ["Refresh", "Home"], "Refresh"),
+    ],
+)
+def test_target_matching_understands_common_ui_equivalents(utterance, options, expected):
+    (answer,) = decide(Question("target", "choice", "Which?", options=options), text=utterance)
+    assert answer.choice == expected
+
+
+def test_target_matching_ui_equivalents_do_not_override_exact_wording():
+    q = Question("target", "choice", "Which?", options=["Settings", "Preferences"])
+    (answer,) = decide(q, text="open preferences")
+    assert answer.choice == "Preferences"
+
+
+def test_target_matching_keeps_unrelated_labels_unmatched():
+    q = Question("target", "choice", "Which?", options=["History", "Downloads"])
+    (answer,) = decide(q, text="open preferences")
+    assert answer.choice is None
+
+
 def test_choice_without_options_has_no_answer():
     (a,) = decide(Question("target", "choice", "Which?"), text="anything")
     assert a.choice is None and a.probabilities == {}

@@ -1,10 +1,11 @@
-"""Default to the free local model, never to a paid provider automatically.
+"""Local-first model selection.
 
-The model_picks.json benchmark remains available for comparing providers in
-Settings. It does not control the default: a saved API key or a ChatGPT sign-in
-must never trigger cloud inference without the user explicitly changing the
-provider. If a local vision model is installed, prefer it; otherwise stay in
-the offline Demo mode until the user installs one.
+A fresh install selects one small multimodal model on this Mac. Saved API
+keys and a ChatGPT CLI login never select a hosted provider automatically.
+If Ollama or the model is missing, the app explains how to install it; it
+never downloads model weights or falls back to a paid service silently.
+Hosted providers remain available only when the user explicitly selects
+one. The default model is kept in sync with BrainLaunch and ModelChoice.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import Callable
 
 CHATGPT_SPEC = "chatgpt:default"
 DEMO_SPEC = "fake:demo"
-LOCAL_DEFAULT = "qwen3.5:2b-q4_K_M"
+LOCAL_DEFAULT = "qwen3.5:2b"
 
 # Each provider's model when the benchmark has no pick for it, in the app's
 # Settings order (BrainLaunch.providers). Kept in step with the app.
@@ -85,7 +86,7 @@ def default_model(vendor: str, data: dict | None = None) -> str | None:
 
 
 def default_spec(data: dict | None = None) -> str:
-    """The one default spec, the same as Config.provider and the app's."""
+    """The no-cost local default, matching Config.provider and the app."""
     return f"ollama:{LOCAL_DEFAULT}"
 
 
@@ -100,8 +101,12 @@ def measured_safe_order(data: dict | None = None) -> list[str]:
 
 
 def vision_model(pulled: list[str]) -> str | None:
-    """Return only ALFRED's tested small default; never auto-load a larger model."""
-    names = {n.strip() for n in pulled if n and n.strip()}
+    """Return only the approved single-model choice when it is already pulled.
+
+    Do not silently choose an arbitrary larger model: the 8 GB Mac has a
+    one-model storage and memory budget.
+    """
+    names = [n.strip() for n in pulled if n and n.strip()]
     return LOCAL_DEFAULT if LOCAL_DEFAULT in names else None
 
 
@@ -111,11 +116,10 @@ def pick(
     ollama_models: Callable[[], list[str]],
     data: dict | None = None,
 ) -> str:
-    """Pick a pulled local vision model; otherwise remain in offline Demo mode.
+    """Select only the approved local model; never auto-select paid inference.
 
-    The saved key and ChatGPT arguments remain for call compatibility, but the
-    automatic picker intentionally does not use them.
+    The callbacks for hosted keys and ChatGPT are intentionally not called.
+    The local model list is read, but nothing is downloaded.
     """
-    if vision := vision_model(ollama_models()):
-        return f"ollama:{vision}"
-    return DEMO_SPEC
+    pulled = vision_model(ollama_models())
+    return f"ollama:{pulled or LOCAL_DEFAULT}"

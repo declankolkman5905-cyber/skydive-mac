@@ -79,12 +79,12 @@ Hosted models can cost money; local models do not. Read [README.md](README.md#wh
 
 ### Lightweight, free local setup for MacBook Neo
 
-The stronger local default is [Qwen3.5 2B Q4_K_M](https://ollama.com/library/qwen3.5:2b-q4_K_M), an open-weight multimodal reasoning model with vision, tool-use and built-in thinking. The quantized Ollama download is about **1.9 GB** and is Apache 2.0 licensed. It runs locally through Ollama; after the one-time download, inference does not require a paid API or send prompts to a model company.
+The stronger local default is [Qwen3.5 2B](https://ollama.com/library/qwen3.5:2b), an open-weight multimodal reasoning model with vision, tool-use and built-in thinking. The Ollama download is about **2.7-3.1 GB** and is Apache 2.0 licensed. It runs locally through Ollama; after the one-time download, inference does not require a paid API or send prompts to a model company.
 
 Install Ollama, then pull this one model only when you are ready:
 
 ```bash
-ollama pull qwen3.5:2b-q4_K_M
+ollama pull qwen3.5:2b
 ```
 
 Qwen3.5 thinking is enabled by default in the brain for this model. The planner understands its `<think>...</think>` reasoning blocks and only executes commands from the final answer, not draft actions in the thinking. Other Ollama models keep the existing fast default unless the user opts in to thinking.

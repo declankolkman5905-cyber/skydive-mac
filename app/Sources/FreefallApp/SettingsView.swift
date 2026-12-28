@@ -450,17 +450,18 @@ struct SettingsView: View {
     }
 
     @ViewState var memoryContents = MemoryStore.Contents()
+    @ViewState var spatialMemoryEntries = [SpatialMemoryStore.Entry]()
 
     var memorySection: some View {
         Section(header: FormHeader("Memory")) {
             Toggle(isOn: $state.companion.memoryEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Remember my recent tasks and preferences")
-                    Text("Kept only on this Mac in ~/.freefall/memory.json (readable by you alone). A short summary goes to the model you picked with each request, so it plans with your context. Nothing else leaves the Mac.")
+                    Text("Remember my recent tasks, preferences and successful workflows")
+                    Text("Kept only on this Mac in ~/.freefall (readable by you alone). Successful app workflows remember control roles and labels, never screen coordinates or typed values. Short hints go to the model you picked with each request. Nothing is uploaded by Memory.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            if memoryContents.isEmpty {
+            if memoryContents.isEmpty && spatialMemoryEntries.isEmpty {
                 Text("Nothing remembered yet.").font(T.callout).foregroundStyle(P.ink3)
             } else {
                 ForEach(memoryContents.preferences) { e in
@@ -469,14 +470,27 @@ struct SettingsView: View {
                 ForEach(memoryContents.tasks) { e in
                     LabeledContent("Task") { Text(e.text).font(T.callout).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }
                 }
+                ForEach(spatialMemoryEntries) { e in
+                    LabeledContent("Workflow") {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.task).font(T.callout).lineLimit(1).truncationMode(.middle)
+                            Text("\(e.plan.target) · \(e.plan.steps.count) saved control steps")
+                                .font(T.caption).foregroundStyle(P.ink2)
+                        }
+                    }
+                }
             }
             Button("Clear memory") {
                 state.clearMemory()
                 memoryContents = state.memory.load()
+                spatialMemoryEntries = state.spatialMemory.contents.routines
             }
-            .disabled(memoryContents.isEmpty)
+            .disabled(memoryContents.isEmpty && spatialMemoryEntries.isEmpty)
         }
-        .onAppear { memoryContents = state.memory.load() }
+        .onAppear {
+            memoryContents = state.memory.load()
+            spatialMemoryEntries = state.spatialMemory.contents.routines
+        }
     }
 
     /// Per-app notes (#143): the brain keeps them and sends an app's notes

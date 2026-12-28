@@ -249,7 +249,9 @@ def test_openai_transcription_language(monkeypatch, tmp_path, setting, expected)
     monkeypatch.delenv("FREEFALL_OPENAI_BASE_URL", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     config_file = tmp_path / "config.toml"
-    config_file.write_text(setting, encoding="utf-8")
+    # A hosted speech model is switched off by the local-only default, so the
+    # user's own config names it and explicitly opts out (keep_local_only).
+    config_file.write_text(f'local_only = false\nstt = "openai:gpt-4o-mini-transcribe"\n{setting}', encoding="utf-8")
     cfg = load_config(config_file)
     pcm = tone(0.1)
 

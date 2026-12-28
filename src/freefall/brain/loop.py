@@ -746,6 +746,7 @@ class Brain:
         frame_ready: Callable[[Frame], bool] | None = None,
     ):
         self.provider = provider
+        self.task = ""
         # (reason, brain time the hold was reported) while the client holds
         # screen frames, else None (server/session.py). No turn plans on, and
         # no done is judged from, a frame that arrived before the hold.
@@ -2561,7 +2562,10 @@ class Brain:
                     continue
                 if isinstance(p, Rejected):
                     self.print(f"rejected: {p.raw!r} ({p.reason})")
-                    self.feedback.append(f"rejected {p.raw!r}: {p.reason}")
+                    # Echo the line briefly: a rejected 2000-char type line would
+                    # otherwise push its own reason past the prompt's feedback budget.
+                    shown = p.raw if len(p.raw) <= 160 else p.raw[:160].rstrip() + "…"
+                    self.feedback.append(f"rejected {shown!r}: {p.reason}")
                     self._log("rejected", raw=p.raw, reason=p.reason)
                     rejected = True
                     continue

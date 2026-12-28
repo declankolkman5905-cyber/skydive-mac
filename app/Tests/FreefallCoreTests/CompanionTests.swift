@@ -119,6 +119,16 @@ import Testing
         var done = user
         done.state = "done"
         #expect(!MemoryPolicy.remembers(done, memoryOn: true, firstRun: false))
+        #expect(!MemoryPolicy.learnsRoutine(done, memoryOn: true, firstRun: false))
+        done.routine = RoutinePlan(
+            request: "search for reports", target: "Safari",
+            steps: [RoutineStep(action: "press", role: "AXButton", label: "Search", word: nil)]
+        )
+        #expect(MemoryPolicy.learnsRoutine(done, memoryOn: true, firstRun: false))
+        #expect(!MemoryPolicy.learnsRoutine(done, memoryOn: false, firstRun: false))
+        #expect(!MemoryPolicy.learnsRoutine(done, memoryOn: true, firstRun: true))
+        done.origin = "model"
+        #expect(!MemoryPolicy.learnsRoutine(done, memoryOn: true, firstRun: false))
     }
 
     // MARK: Microphone choice (fake device list)

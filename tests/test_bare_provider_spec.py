@@ -37,7 +37,8 @@ def test_a_typed_request_on_a_bare_vendor_says_what_to_fix(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-key")
 
     async def run():
-        async with _session(Config(provider="gemini", decider="local"), "dry-run") as (ws, s):
+        # Explicit local-only opt-out: the spec problem of a hosted vendor is what is checked here.
+        async with _session(Config(provider="gemini", decider="local", local_only=False), "dry-run") as (ws, s):
             await _send(ws, "input.text.append", text="Describe what is on my screen")
             err = await _next_error(ws)
             assert err["code"] == "bad_config", err
