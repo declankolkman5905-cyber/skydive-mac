@@ -39,6 +39,7 @@ public final class SpatialMemoryStore {
 
     public init(directory: URL = MemoryStore.defaultDirectory) {
         self.directory = directory
+        contents = Contents()
         contents = load()
     }
 
@@ -47,7 +48,10 @@ public final class SpatialMemoryStore {
               let decoded = try? JSONDecoder.memory.decode(Contents.self, from: data),
               decoded.version == 1
         else { return Contents() }
-        return Contents(routines: decoded.routines.filter { Self.valid($0) })
+        var loaded = Contents()
+        loaded.version = decoded.version
+        loaded.routines = decoded.routines.filter { Self.valid($0) }
+        return loaded
     }
 
     /// Store only an acknowledged successful routine for a user-started task.
