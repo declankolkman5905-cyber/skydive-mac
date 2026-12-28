@@ -10,11 +10,11 @@ The icons are in this repo at `alfred-avatar/`. Open and look at them before you
 
 ![Alfred idle](alfred-idle.png) ![Alfred talking](alfred-talk.png) ![Alfred sipping tea](alfred-sip.png)
 
-- `alfred-avatar/alfred-idle.png` — 192×192 PNG, transparent corners, round badge with dark and gold rim.
+- `alfred-avatar/alfred-idle.png` — 448×448 PNG, transparent corners, round badge with dark and gold rim.
 - `alfred-avatar/alfred-talk.png` — the talking face (mouth open, with a "…" bubble).
 - `alfred-avatar/alfred-sip.png` — the tea-sip face (teacup at his lips, small gold glint).
 
-The round badge shows at 128 pt in the app; the 192 px icons look fine at that size. These three PNGs are all the app needs. Copy them into `app/Resources/Alfred/` and update `app/scripts/bundle.sh` (`make_app`, the Freefall branch) so `make app` copies them into `Freefall.app/Contents/Resources/Alfred/`. Load them from `Bundle.main.url(forResource: "alfred-idle", withExtension: "png", subdirectory: "Alfred")`. If an image is missing, show a plain rounded fallback and never crash.
+The round badge shows at 104 pt in the app; the 448 px icons give smooth edges at Retina size. These three PNGs are all the app needs. Copy them into `app/Resources/Alfred/` and update `app/scripts/bundle.sh` (`make_app`, the Freefall branch) so `make app` copies them into `Freefall.app/Contents/Resources/Alfred/`. Load them from `Bundle.main.url(forResource: "alfred-idle", withExtension: "png", subdirectory: "Alfred")`. If an image is missing, show a plain rounded fallback and never crash.
 
 ## Read these files first
 - `app/Sources/FreefallClient/UI/Overlay.swift` — `OverlayPanel` (borderless nonactivating `NSPanel`, `sharingType = .none`, click-through), `OverlayRootView`, `OverlayController` (60 Hz timer, panels per screen, `Theme.Motion.reduce`).
