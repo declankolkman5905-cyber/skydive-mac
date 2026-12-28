@@ -6,6 +6,7 @@ must never trigger cloud inference without the user explicitly changing the
 provider. If a local vision model is installed, prefer it; otherwise stay in
 the offline Demo mode until the user installs one.
 """
+
 from __future__ import annotations
 
 import json

@@ -3376,11 +3376,16 @@ class Brain:
                     pass
 
         verdict = None if overflow else parse_local_visual_verdict("".join(chunks))
+        if verdict is None:
+            verdict_label = "uncertain"
+        elif verdict >= self.cfg.done_threshold:
+            verdict_label = "yes"
+        else:
+            verdict_label = "no"
         self._log(
             "planner_visual_verify",
             ok=verdict is not None and verdict >= self.cfg.done_threshold,
-            verdict="yes" if verdict is not None and verdict >= self.cfg.done_threshold else
-                    "no" if verdict is not None else "uncertain",
+            verdict=verdict_label,
             chars=chars,
         )
         if verdict is None:

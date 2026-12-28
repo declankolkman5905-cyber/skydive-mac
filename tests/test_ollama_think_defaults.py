@@ -1,6 +1,5 @@
 """Keep local reasoning enabled for Qwen3.5 without slowing every Ollama model."""
 
-
 from freefall.config import Config
 from freefall.providers.base import Message
 from freefall.providers.openai_compatible import OpenAICompatibleProvider
