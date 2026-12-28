@@ -1200,10 +1200,11 @@ class Session:
             raise ValueError("empty task")
         self.validate_mode(mode or self.mode)
         if getattr(self.cfg, "local_only", False):
-            # The owner and model-created tasks use the same local-only fence
-            # as MCP callers; an explicit provider override cannot bypass it.
-            provider = egress.check("provider", provider or self.cfg.provider, self.cfg)
-            decider = egress.check("decider", decider or self.cfg.decider, self.cfg)
+            # Validate both lanes against the same local-only fence as MCP
+            # callers. Keep None when the caller did not name an override:
+            # instant commands must still take the no-model path below.
+            egress.check("provider", provider or self.cfg.provider, self.cfg)
+            egress.check("decider", decider or self.cfg.decider, self.cfg)
         routine = None
         if user and key is None and provider is None:
             request = extras_voice.match(text)
