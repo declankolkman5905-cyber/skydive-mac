@@ -90,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         state.overlay.model.visible = state.showBuddy
         state.overlay.model.followPointer = state.followCursor
         state.overlay.show()
+        state.alfred.apply(settings: state.companion)
         indicatorObserver = state.$status.combineLatest(state.$live, state.$captureMode, state.$privateApp)
             .combineLatest(state.$label, state.$listening)
             .sink { [weak self] _ in
@@ -320,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationWillTerminate(_ n: Notification) {
+        state.alfred.hide()
         state.session?.close()
         state.cancelChatGPTSignIn?()  // a `codex login` still waiting stops with the app
         state.brain.stop()  // only stops a brain this app started

@@ -674,6 +674,7 @@ public final class ClientSession {
     /// model task: the title may be model text, so it is never remembered.
     public func sendText(_ text: String, replay: Bool = false) {
         resumeInput()
+        if !replay { HoloController.shared.handleRequest(text) }
         send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil))
     }
 
@@ -738,6 +739,7 @@ public final class ClientSession {
             saidOnDeviceNotice = true
             overlay?.model.say(SpeechFallback.notice)
         }
+        HoloController.shared.handleRequest(text)
         resumeInput()
         send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))
     }
@@ -1075,6 +1077,7 @@ public final class ClientSession {
                     halt(nack: nil)
                 }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
+                HoloController.shared.noteActivity(l.detail ?? "")
                 events.label(l)
             }
         case EventType.commands:
@@ -1088,6 +1091,7 @@ public final class ClientSession {
                     return false
                 }
                 queue += fresh.map { var w = $0; if w.frame_seq == nil { w.frame_seq = c.frame_seq }; return w }
+                if let first = fresh.first { HoloController.shared.noteActivity(first.line) }
                 pump()
             }
         case EventType.safetyStarted, EventType.safetyFinished:
@@ -1105,7 +1109,10 @@ public final class ClientSession {
         case EventType.inkDraw:
             if let i = try? env.payload(InkDraw.self) { ink(i) }
         case EventType.say:
-            if let s = try? env.payload(SayEvent.self) { say(s.text) }
+            if let s = try? env.payload(SayEvent.self) {
+                say(s.text)
+                HoloController.shared.noteActivity(s.text)
+            }
         case EventType.modeChanged:
             if let m = try? env.payload(ModeChanged.self) {
                 overlay?.model.setMode(key: m.mode, title: m.title, hudColor: m.hud_color)
@@ -1113,6 +1120,7 @@ public final class ClientSession {
         case EventType.taskUpdated:
             if let t = try? env.payload(TaskUpdated.self) {
                 if t.state == "done", overlay?.model.state != .error { overlay?.model.set(state: .done) }
+                if t.state != "done" { HoloController.shared.noteActivity(t.title) }
                 events.task(t)
             }
         case EventType.axQuery:
@@ -1127,7 +1135,13 @@ public final class ClientSession {
             }
         case EventType.liveTranscript:
             if let t = try? env.payload(LiveTranscript.self) {
-                if t.role == "user" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }
+                if t.role == "user" {
+                    overlay?.model.transcript(t.text)
+                    HoloController.shared.handleRequest(t.text)
+                } else {
+                    overlay?.model.say(t.text)
+                    HoloController.shared.noteActivity(t.text)
+                }
                 events.liveTranscript(t)
             }
         case EventType.liveActivity:
@@ -1575,6 +1589,7 @@ public final class ClientSession {
         if scope == .escape {
             voice.flush()
             escapePressed()
+            HoloController.shared.dismiss()
         }
         inFlight = nil
         busy = false
