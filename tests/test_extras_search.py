@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 from urllib.parse import quote
 
 import pytest
 
-from freefall.extras import voice, websearch
+from freefall.extras import voice, wakeword, websearch
 from freefall.extras.__main__ import main
 
 DDG_HTML = """
@@ -240,3 +241,192 @@ def test_research_web_flag_needs_a_search_and_reports_failure(tmp_path, capsys, 
     monkeypatch.setattr(websearch, "search", offline)
     assert main(["research", "Pizza", "--web", "3", "--data-dir", str(tmp_path)]) == 2
     assert "web search failed: offline" in capsys.readouterr().err
+
+
+def test_relative_ddg_links_entities_and_external_ad_blocks_are_handled():
+    good = quote("https://pizza.example/menu?a=1&b=2", safe="")
+    page = f"""
+<html><body>
+<div class="result results_links">
+  <h2><a class="result__a" href="/l/?uddg={good}&amp;rut=abc">Pizza &amp; Pasta</a></h2>
+  <div class="result__snippet">Tomato &amp; basil &#x27;menu&#x27;</div>
+</div>
+<div class="result result--ad">
+  <a class="result__a" href="https://buy.example/ad">External ad link</a>
+  <div class="result__snippet">Buy now.</div>
+</div>
+<div class="result">
+  <a class="result__a" href="http://insecure.example/pizza">Plain HTTP</a>
+  <div class="result__snippet">Should be dropped.</div>
+</div>
+<div class="result">
+  <a class="result__a" href="https://example.org/second">Second &amp; Last</a>
+  <div class="result__snippet">Another page.</div>
+</div>
+</body></html>
+"""
+
+    def opener(req, timeout=0):
+        assert req.full_url.startswith("https://")
+        return FakeResponse(page.encode("utf-8"), "https://html.duckduckgo.com/html/")
+
+    results = websearch.search("pizza", limit=5, opener=opener)
+    assert [(r.title, r.url, r.snippet) for r in results] == [
+        ("Pizza & Pasta", "https://pizza.example/menu?a=1&b=2", "Tomato & basil 'menu'"),
+        ("Second & Last", "https://example.org/second", "Another page."),
+    ]
+
+
+def test_duckduckgo_network_error_falls_back_to_wikipedia():
+    calls: list[tuple[str, float]] = []
+
+    def opener(req, timeout=0):
+        calls.append((req.full_url, timeout))
+        if "duckduckgo" in req.full_url:
+            raise OSError("network down")
+        return FakeResponse(_wiki_json(["Pizza"]))
+
+    results = websearch.search("pizza", limit=1, opener=opener)
+    assert [r.title for r in results] == ["Pizza"]
+    assert results[0].source == "wikipedia"
+    assert calls[0] == (websearch.DUCKDUCKGO_URL, websearch.TIMEOUT)
+    assert calls[1][0].startswith(websearch.WIKIPEDIA_URL)
+    assert calls[1][1] == websearch.TIMEOUT
+
+
+def test_protocol_errors_fall_back_and_timeouts_are_reported():
+    calls: list[float] = []
+
+    def flaky(req, timeout=0):
+        calls.append(timeout)
+        if "duckduckgo" in req.full_url:
+            raise http.client.IncompleteRead(b"")
+        return FakeResponse(_wiki_json(["Pizza Dough"]))
+
+    results = websearch.search("pizza", limit=1, opener=flaky)
+    assert results[0].title == "Pizza Dough"
+    assert calls == [websearch.TIMEOUT, websearch.TIMEOUT]
+
+    def slow(req, timeout=0):
+        raise TimeoutError("timed out")
+
+    with pytest.raises(websearch.WebSearchError, match="could not be reached"):
+        websearch.search("pizza", opener=slow)
+
+
+def test_oversized_replies_are_rejected_before_parsing():
+    calls: list[str] = []
+
+    def big(req, timeout=0):
+        calls.append(req.full_url)
+        return FakeResponse(b"x" * (websearch.MAX_BYTES + 1))
+
+    with pytest.raises(websearch.WebSearchError) as info:
+        websearch.search("pizza", opener=big)
+    assert "too large" in str(info.value)
+    assert len(calls) == 2
+
+    with pytest.raises(websearch.WebSearchError, match="not HTTPS"):
+        websearch._fetch("http://example.test/", opener=lambda *a, **k: pytest.fail("opener was called"))
+
+
+def test_search_clamps_limits_and_rejects_a_bad_limit():
+    rows = "\n".join(
+        f'<div class="result"><a class="result__a" href="https://example.org/{n}">Result {n}</a></div>'
+        for n in range(1, 13)
+    )
+
+    def opener(req, timeout=0):
+        return FakeResponse(f"<html><body>{rows}</body></html>".encode("utf-8"))
+
+    assert len(websearch.search("pizza", limit=0, opener=opener)) == 1
+    assert len(websearch.search("pizza", limit=99, opener=opener)) == 10
+    assert len(websearch.search("pizza", limit="2", opener=opener)) == 2
+    with pytest.raises(websearch.WebSearchError, match="limit"):
+        websearch.search("pizza", limit="many", opener=opener)
+
+
+def test_spoken_answer_is_capped_for_long_results():
+    long_title = "T" * 280
+    long_url = "https://" + "sub." * 20 + "example.com/" + "p" * 200
+    long_snippet = "word " * 200
+    picks = [websearch.Result(long_title, long_url, long_snippet) for _ in range(5)]
+
+    answer = voice.answer_web("pizza", "search", search_fn=lambda q, limit=3: picks[:limit])
+    assert answer.startswith('Web results for "pizza": ')
+    assert len(answer) <= websearch.MAX_SPOKEN
+
+
+def test_wake_prefixed_phrases_route_to_websearch_and_recommend():
+    cases = [
+        ("Jarvis, search the web for best pizza", "websearch", "best pizza"),
+        ("Hey Jarvis, look up free maps online", "websearch", "free maps"),
+        ("Alfred, find free maps on the internet", "websearch", "free maps"),
+        ("Jarvis, recommend a movie", "recommend", "a movie"),
+        ("Jarvis, recommendations for books", "recommend", "books"),
+        ("Alfred, what do you recommend for dinner?", "recommend", "dinner"),
+    ]
+    for phrase, kind, query in cases:
+        hit = wakeword.match(phrase)
+        assert hit is not None, phrase
+        routed = voice.match(hit.command)
+        assert routed is not None and (routed.kind, routed.query) == (kind, query), phrase
+        direct = voice.match(phrase)
+        assert direct is not None and (direct.kind, direct.query) == (kind, query), phrase
+
+    assert wakeword.match("recommend a movie") is None
+    assert voice.match("recommend a movie").kind == "recommend"
+    memory_hit = wakeword.match("Jarvis, search my memory for the budget file")
+    assert memory_hit is not None
+    memory_route = voice.match(memory_hit.command)
+    assert memory_route is not None and memory_route.kind == "memory"
+    assert wakeword.match("Just chatting about nothing") is None
+    unrelated = wakeword.match("Jarvis, open the pod bay doors")
+    assert unrelated is not None and voice.match(unrelated.command) is None
+
+
+def test_cli_handles_empty_queries_and_empty_results_cleanly(capsys, monkeypatch):
+    assert main(["search", "   "]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "Say what to search" in captured.err
+
+    monkeypatch.setattr(websearch, "search", lambda *args, **kwargs: [])
+    assert main(["search", "pizza", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"query": "pizza", "results": []}
+    assert main(["recommend", "tea", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "topic": "tea",
+        "query": "best tea recommendations",
+        "recommendations": [],
+    }
+
+
+def test_research_web_failure_keeps_local_sources_and_offline_research_stays_offline(tmp_path, capsys, monkeypatch):
+    def offline(*args, **kwargs):
+        raise websearch.WebSearchError("offline")
+
+    monkeypatch.setattr(websearch, "search", offline)
+    assert (
+        main(["research", "Pizza", "--web", "--note", "Local note about pizza ovens.", "--data-dir", str(tmp_path)])
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert "Saved dossier" in captured.out and "(1 sources)" in captured.out
+    assert "warning: web search failed: offline" in captured.err
+    saved = list((tmp_path / "research").glob("*.md"))
+    assert len(saved) == 1
+    text = saved[0].read_text(encoding="utf-8")
+    assert "**Note 1**" in text and "What gaps remain" in text
+
+    assert main(["research", "Pizza", "--web", "--note", "Local note.", "--json", "--data-dir", str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "web search failed: offline" in captured.err
+    payload = json.loads(captured.out)
+    assert payload["topic"] == "Pizza" and payload["source_count"] == 1
+
+    def must_not_search(*args, **kwargs):
+        raise AssertionError("research without --web must stay offline")
+
+    monkeypatch.setattr(websearch, "search", must_not_search)
+    assert main(["research", "Pizza", "--note", "Local note about pizza ovens.", "--data-dir", str(tmp_path)]) == 0
+    assert "Saved dossier" in capsys.readouterr().out

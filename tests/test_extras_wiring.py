@@ -208,6 +208,19 @@ def test_spoken_web_search_and_recommendations_answer_without_commands(tmp_path,
             assert done["state"] == "done"
             assert client.data("say")[-1] == {"text": "Web results for a movie."}
             assert client.lines == []
-            assert seen == [("best pizza", "websearch"), ("a movie", "recommend")]
+            done = await client.ask("Jarvis, recommend a book")
+            assert done["state"] == "done"
+            assert client.data("say")[-1] == {"text": "Web results for a book."}
+            assert client.lines == []
+            done = await client.ask("Jarvis, search the web for best pizza")
+            assert done["state"] == "done"
+            assert client.data("say")[-1] == {"text": "Web results for best pizza."}
+            assert client.lines == []
+            assert seen == [
+                ("best pizza", "websearch"),
+                ("a movie", "recommend"),
+                ("a book", "recommend"),
+                ("best pizza", "websearch"),
+            ]
 
     asyncio.run(run())
