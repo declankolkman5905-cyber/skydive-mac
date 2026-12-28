@@ -268,7 +268,9 @@ def test_working_folder_config_cannot_pick_where_voice_or_screen_go(tmp_path, mo
     cfg = load_config()
     defaults = Config()
     assert cfg.max_turns == 3  # harmless settings still apply
-    assert cfg.stt == defaults.stt and cfg.provider == defaults.provider
+    assert cfg.provider == defaults.provider
+    # Local-first default: unnamed voice stays off for the local planner.
+    assert cfg.stt == "off"
     assert "ignoring stt, provider" in capsys.readouterr().err
     # An explicit --config path keeps full trust.
     explicit = load_config(tmp_path / "freefall.toml")

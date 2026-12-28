@@ -118,9 +118,11 @@ def test_doctor_fixes_leave_the_terminal_out_when_the_app_is_installed(monkeypat
         monkeypatch.setenv(k, "x")
     perms = [("Screen Recording", "MISSING", ""), ("Accessibility", "MISSING", ""), ("Microphone", "DENIED", "")]
     cfg = Config()
-    with_app = cli.doctor_fixes(perms, {"openrouter", "openai"}, set(), cfg, host_app="Ghostty", app_installed=True)
+    with_app = cli.doctor_fixes(
+        perms, {"openrouter", "openai"}, {"ollama"}, cfg, host_app="Ghostty", app_installed=True
+    )
     assert with_app == []
-    cli_only = cli.doctor_fixes(perms, {"openrouter", "openai"}, set(), cfg, host_app="Ghostty")
+    cli_only = cli.doctor_fixes(perms, {"openrouter", "openai"}, {"ollama"}, cfg, host_app="Ghostty")
     assert len(cli_only) == 3 and "turn on Ghostty" in "\n".join(cli_only)
 
 
@@ -134,7 +136,11 @@ def run_doctor(monkeypatch, capsys, tmp_path, app_status_data, perms):
     monkeypatch.setattr(app_status, "check", lambda: real_check(tmp_path))
     monkeypatch.setattr(cli, "_config_from_args", lambda args: Config())
     monkeypatch.setattr(cli, "_perm_checks", lambda: perms)
-    monkeypatch.setattr(cli, "_local_servers", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        cli,
+        "_local_servers",
+        AsyncMock(return_value=[("ollama", "reachable at http://127.0.0.1:11434/v1 (1 models)")]),
+    )
     monkeypatch.setattr(cli, "_port_open", lambda *args: True)
     monkeypatch.setattr(cli, "app_selection", lambda: ("OpenAI", True))
     monkeypatch.setattr(cli, "_host_app", lambda: "Ghostty")

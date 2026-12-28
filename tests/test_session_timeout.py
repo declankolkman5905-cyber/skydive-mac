@@ -8,7 +8,8 @@ from freefall.server.session import Session
 
 def test_session_timeout_reports_a_stopped_task_with_a_timeout_reason():
     async def run():
-        session = Session(Config(max_seconds=0))
+        # A hosted planner keeps the timeout text exact; the local hint has its own test.
+        session = Session(Config(provider="openrouter:anthropic/claude-haiku-5.5", max_seconds=0))
         session.emit = AsyncMock()
         task = session.tasks.add("offline test", activate=True)
         session.current = task.id

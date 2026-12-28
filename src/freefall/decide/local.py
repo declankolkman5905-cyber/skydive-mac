@@ -374,7 +374,9 @@ def _target_score(request: str, option: str) -> float:
     if not request_words or not option_words:
         return 0.0
 
-    request_focus = [word for word in request_words if word not in _TARGET_CONTEXT or word in _TARGET_SYNONYMS] or request_words
+    request_focus = [
+        word for word in request_words if word not in _TARGET_CONTEXT or word in _TARGET_SYNONYMS
+    ] or request_words
     option_focus = [word for word in option_words if word not in _TARGET_CONTEXT] or option_words
     request_phrase = " ".join(request_words)
     option_phrase = " ".join(option_words)
@@ -395,10 +397,7 @@ def _target_score(request: str, option: str) -> float:
                 continue
             if label_word == request_word:
                 similarity = 1.0
-            elif (
-                request_word in _TARGET_SYNONYMS
-                and label_word in _TARGET_SYNONYMS.get(request_word, ())
-            ):
+            elif request_word in _TARGET_SYNONYMS and label_word in _TARGET_SYNONYMS.get(request_word, ()):
                 # A known UI equivalent is useful evidence, but not as strong
                 # as the user's exact wording.
                 similarity = 0.78
