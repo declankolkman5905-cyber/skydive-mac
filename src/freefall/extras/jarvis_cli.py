@@ -220,7 +220,11 @@ def _cmd_research(args: argparse.Namespace, data_dir: DataDirFn, print_json: Pri
 
 
 def _cmd_diag(args: argparse.Namespace, _data_dir: DataDirFn, print_json: PrintJsonFn) -> int:
-    report = diagnostics.evaluate(diagnostics.collect(args.path))
+    try:
+        report = diagnostics.evaluate(diagnostics.collect(args.path))
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print_json(report.as_dict())
     else:
@@ -249,6 +253,14 @@ def _cmd_converse(args: argparse.Namespace, data_dir: DataDirFn, print_json: Pri
     return 0
 
 
+def _leaf(parser):
+    # SUPPRESS defaults: the parent parser already set these; a leaf
+    # default of None/False would clobber a parent-position value.
+    parser.add_argument("--data-dir", default=argparse.SUPPRESS)
+    parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    return parser
+
+
 def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: PrintJsonFn) -> None:
     lang = sub.add_parser("lang", help="pick or show the spoken language")
     lang.add_argument("choice", nargs="?", help="language code, name, or auto")
@@ -271,13 +283,15 @@ def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: P
     wake.add_argument("--data-dir")
     wake.add_argument("--json", action="store_true")
     ws = wake.add_subparsers(dest="wake_cmd")
-    ws.add_parser("status", help="show wake-word settings")
+    _leaf(ws.add_parser("status", help="show wake-word settings"))
     wset = ws.add_parser("set", help="update wake phrases or cooldown")
+    _leaf(wset)
     wset.add_argument("--phrases", nargs="+")
     wset.add_argument("--cooldown", type=float)
     wset.add_argument("--enable", action="store_true")
     wset.add_argument("--disable", action="store_true")
     wchk = ws.add_parser("check", help="check a transcript for a wake phrase")
+    _leaf(wchk)
     wchk.add_argument("text", nargs="+")
     wake.set_defaults(func=lambda a: _cmd_wake(a, data_dir, print_json))
 
@@ -285,14 +299,17 @@ def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: P
     home.add_argument("--data-dir")
     home.add_argument("--json", action="store_true")
     hs = home.add_subparsers(dest="home_cmd")
-    hs.add_parser("list", help="list allowlisted smart-home actions")
+    _leaf(hs.add_parser("list", help="list allowlisted smart-home actions"))
     hadd = hs.add_parser("add", help="allowlist a shortcut")
+    _leaf(hadd)
     hadd.add_argument("alias")
     hadd.add_argument("shortcut")
     hadd.add_argument("--description")
     hrm = hs.add_parser("remove", help="remove an allowlisted shortcut")
+    _leaf(hrm)
     hrm.add_argument("alias")
     hrun = hs.add_parser("run", help="plan or run an allowlisted shortcut")
+    _leaf(hrun)
     hrun.add_argument("alias")
     hrun.add_argument("--value", default="")
     hrun.add_argument("--confirm", action="store_true", help="execute on macOS (default is dry-run)")
@@ -302,12 +319,14 @@ def register(sub: argparse._SubParsersAction, data_dir: DataDirFn, print_json: P
     dr.add_argument("--data-dir")
     dr.add_argument("--json", action="store_true")
     ds = dr.add_subparsers(dest="draft_cmd")
-    ds.add_parser("list", help="list saved drafts")
+    _leaf(ds.add_parser("list", help="list saved drafts"))
     de = ds.add_parser("email", help="save a draft email reply")
+    _leaf(de)
     de.add_argument("to")
     de.add_argument("subject")
     de.add_argument("body", nargs="+")
     dev = ds.add_parser("event", help="save a draft .ics calendar event")
+    _leaf(dev)
     dev.add_argument("title")
     dev.add_argument("start", help="ISO timestamp, e.g. 2026-12-26T14:00:00Z")
     dev.add_argument("--minutes", type=int, default=30)

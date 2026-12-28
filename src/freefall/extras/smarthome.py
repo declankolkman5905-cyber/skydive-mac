@@ -122,18 +122,32 @@ def run_action(
     cmd = ["shortcuts", "run", action.shortcut]
     clean_value = str(value or "").strip()
     executed = False
+    exit_code: int | None = None
+    error: str | None = None
     if confirm:
-        if runner is not None:
-            runner(cmd, input=clean_value or None, text=True, check=False)
-            executed = True
-        elif sys.platform == "darwin":
-            subprocess.run(cmd, input=clean_value or None, text=True, check=False)
-            executed = True
-    return {
+        fn = runner
+        if fn is None and sys.platform == "darwin":
+            fn = subprocess.run
+        if fn is not None:
+            try:
+                completed = fn(cmd, input=clean_value or None, text=True, check=False)
+                exit_code = getattr(completed, "returncode", None)
+                executed = exit_code in (0, None)
+                if not executed:
+                    error = f"shortcuts exited {exit_code}"
+            except OSError as exc:
+                error = str(exc)
+        else:
+            error = "shortcuts runner unavailable on this platform"
+    result: dict[str, object] = {
         "alias": action.alias,
         "shortcut": action.shortcut,
         "description": action.description,
         "command": cmd,
         "executed": executed,
         "dry_run": not executed,
+        "exit_code": exit_code,
     }
+    if error:
+        result["error"] = error
+    return result

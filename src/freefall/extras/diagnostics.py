@@ -135,6 +135,8 @@ def _darwin_battery() -> tuple[int | None, bool | None]:
 
 def collect(path: str | Path | None = None) -> Snapshot:
     target = Path(path) if path is not None else Path.home()
+    if path is not None and not target.exists():
+        raise ValueError(f"Path does not exist: {target}")
     usage = shutil.disk_usage(target)
     gb = 1024**3
     disk_total = usage.total / gb
