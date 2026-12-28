@@ -123,7 +123,7 @@ def test_target_matching_returns_no_choice_for_ambiguous_candidates():
 
 
 @pytest.mark.parametrize(
-    ("request", "options", "expected"),
+    ("utterance", "options", "expected"),
     [
         ("open settings", ["System Preferences", "Security"], "System Preferences"),
         ("find the file", ["Search", "Downloads"], "Search"),
@@ -133,8 +133,8 @@ def test_target_matching_returns_no_choice_for_ambiguous_candidates():
         ("reload the page", ["Refresh", "Home"], "Refresh"),
     ],
 )
-def test_target_matching_understands_common_ui_equivalents(request, options, expected):
-    (answer,) = decide(Question("target", "choice", "Which?", options=options), text=request)
+def test_target_matching_understands_common_ui_equivalents(utterance, options, expected):
+    (answer,) = decide(Question("target", "choice", "Which?", options=options), text=utterance)
     assert answer.choice == expected
 
 
