@@ -1,0 +1,31 @@
+name: Temp jarvis CI fix
+
+on:
+  push:
+    paths:
+      - ".github/workflows/tmp-jarvis-fix.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Apply lockfile, macOS test fix and format
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin fix/ci-green-matrix
+          git checkout FETCH_HEAD -- clients/Cargo.lock tests/test_app_status.py
+          python3 -m pip install --quiet ruff==0.17.6
+          ruff format tests/test_extras_jarvis_prompt2.py
+          git rm -q .github/workflows/tmp-jarvis-fix.yml
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Cargo.lock for zbus 5.19.1, fix macOS test and format extras test"
+          git push origin HEAD:feat/freecode-jarvis-extras
