@@ -1203,8 +1203,14 @@ class Session:
             # Validate both lanes against the same local-only fence as MCP
             # callers. Keep None when the caller did not name an override:
             # instant commands must still take the no-model path below.
-            egress.check("provider", provider or self.cfg.provider, self.cfg)
-            egress.check("decider", decider or self.cfg.decider, self.cfg)
+            if provider is not None:
+                provider = egress.check("provider", provider, self.cfg)
+            else:
+                egress.check("provider", self.cfg.provider, self.cfg)
+            if decider is not None:
+                decider = egress.check("decider", decider, self.cfg)
+            else:
+                egress.check("decider", self.cfg.decider, self.cfg)
         routine = None
         if user and key is None and provider is None:
             request = extras_voice.match(text)
