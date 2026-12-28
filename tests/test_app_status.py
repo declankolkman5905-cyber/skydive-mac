@@ -52,7 +52,9 @@ def test_all_allowed_reports_ok_and_no_fix(tmp_path):
 
 def test_missing_grants_name_freefall_not_the_terminal():
     s = status(screen_recording=False, accessibility=False, microphone="denied")
-    lines, fixes = app_status.report(s, None, now=NOW)
+    # Pin macOS 27.3+: 27.0 to 27.2 use Device Control and Data Access instead
+    # (see test_accessibility_page_matches_macos_version below).
+    lines, fixes = app_status.report(s, None, now=NOW, mac=(27, 3))
     text = "\n".join(fixes)
     assert len(fixes) == 3
     assert "Screen Recording is off for Freefall" in text
@@ -60,6 +62,18 @@ def test_missing_grants_name_freefall_not_the_terminal():
     assert "the microphone is off for Freefall" in text
     assert text.count("turn on Freefall (not this terminal)") == 2
     assert "MISSING" in "\n".join(lines) and "DENIED" in "\n".join(lines)
+
+
+def test_accessibility_page_matches_macos_version():
+    s = status(accessibility=False)
+    for mac, page in [
+        ((27, 0), app_status.DEVICE_CONTROL_PAGE),
+        ((27, 2), app_status.DEVICE_CONTROL_PAGE),
+        ((27, 3), "System & App Protection Override"),
+        ((26, 4), "Accessibility (on macOS 27.3 and later: System & App Protection Override)"),
+    ]:
+        _, fixes = app_status.report(s, None, now=NOW, mac=mac)
+        assert page in fixes[0], (mac, fixes[0])
 
 
 def test_talk_shortcut_problem_is_a_fix():
