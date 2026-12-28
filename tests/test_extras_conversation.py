@@ -5,8 +5,9 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from freefall.extras import comms, language, smarthome
+from freefall.extras import comms, language, smarthome, websearch
 from freefall.extras.conversation import HandsFreeSession, humanize_for_speech
 
 
@@ -189,6 +190,72 @@ class TestResearchConversation(unittest.TestCase):
             self.assertIn("email address", bad.reply.lower())
             with self.assertRaises(comms.CommsError):
                 comms.draft_email("bad-address", "Hi", "Body", data_dir=tmp)
+
+
+class TestWebSearchConversation(unittest.TestCase):
+    def test_wake_prefixed_web_search_and_recommend_do_not_fall_back_to_chat(self) -> None:
+        calls: list[tuple[str, int]] = []
+
+        def fake_search(query: str, *, limit: int = 5, opener=None) -> list[websearch.Result]:
+            calls.append((query, limit))
+            if "movie" in query:
+                return [websearch.Result("Dune: Part Two", "https://www.imdb.com/title/tt15239678/", "A sci-fi epic.")]
+            return [websearch.Result("Pizza Guide", "https://pizza.example/guide", "Crisp crust.")]
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(websearch, "search", fake_search):
+            session = HandsFreeSession(tmp)
+            rec = session.handle("Jarvis, recommend a movie", now=100.0)
+            self.assertEqual(rec.intent, "recommend")
+            self.assertTrue(rec.woke)
+            self.assertNotEqual(rec.intent, "chat")
+            self.assertIn("Recommendations for a movie", rec.reply)
+            self.assertIn("Dune: Part Two", rec.reply)
+            self.assertEqual(calls[-1][0], "best movie recommendations")
+
+            lookup = session.handle("Jarvis, look up free maps online", now=105.0)
+            self.assertEqual(lookup.intent, "websearch")
+            self.assertIn('Web results for "free maps"', lookup.reply)
+            self.assertIn("Pizza Guide", lookup.reply)
+            self.assertEqual(calls[-1][0], "free maps")
+
+            diagnostics = session.handle("Jarvis, look up diagnostics online", now=105.5)
+            self.assertEqual(diagnostics.intent, "websearch")
+            self.assertEqual(calls[-1][0], "diagnostics")
+
+            books = session.handle("Jarvis, recommendations for books", now=106.0)
+            self.assertEqual(books.intent, "recommend")
+            self.assertEqual(calls[-1][0], "best books recommendations")
+            self.assertIn("Recommendations for books", books.reply)
+
+            dinner = session.handle("Alfred, what do you recommend for dinner?", now=107.0)
+            self.assertEqual(dinner.intent, "recommend")
+            self.assertEqual(calls[-1][0], "best dinner recommendations")
+
+    def test_web_search_failure_is_a_clear_reply_not_chat_or_a_crash(self) -> None:
+        def offline(*args, **kwargs):
+            raise websearch.WebSearchError("the search service could not be reached (offline).")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(websearch, "search", offline):
+            session = HandsFreeSession(tmp)
+            failed = session.handle("Jarvis, search the web for best pizza", now=10.0)
+            self.assertEqual(failed.intent, "websearch")
+            self.assertIn("I could not search the web", failed.reply)
+            self.assertIn("offline", failed.reply)
+            self.assertNotIn("I heard you say", failed.reply)
+
+    def test_pending_flow_is_dropped_when_a_web_command_arrives(self) -> None:
+        def fake_search(query: str, *, limit: int = 5, opener=None) -> list[websearch.Result]:
+            return [websearch.Result("Dune", "https://example.org/dune", "A film.")]
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(websearch, "search", fake_search):
+            session = HandsFreeSession(tmp)
+            pending = session.handle("Jarvis, draft an email", now=10.0)
+            self.assertEqual(pending.intent, "draft_email")
+            self.assertEqual(session.memory.pending, "email_to")
+            rec = session.handle("Jarvis, recommend a movie", now=11.0)
+            self.assertEqual(rec.intent, "recommend")
+            self.assertEqual(session.memory.pending, "")
+            self.assertIn("Recommendations for a movie", rec.reply)
 
 
 class TestLanguageConversation(unittest.TestCase):

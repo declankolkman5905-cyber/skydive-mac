@@ -430,3 +430,22 @@ def test_research_web_failure_keeps_local_sources_and_offline_research_stays_off
     monkeypatch.setattr(websearch, "search", must_not_search)
     assert main(["research", "Pizza", "--note", "Local note about pizza ovens.", "--data-dir", str(tmp_path)]) == 0
     assert "Saved dossier" in capsys.readouterr().out
+
+
+def test_converse_cli_routes_wake_prefixed_web_search_and_recommend(tmp_path, capsys, monkeypatch):
+    calls: list[str] = []
+
+    def fake_search(query: str, *, limit: int = 5, opener=None) -> list[websearch.Result]:
+        calls.append(query)
+        return [websearch.Result("Pizza Guide", "https://pizza.example/guide", "Crisp crust.")]
+
+    monkeypatch.setattr(websearch, "search", fake_search)
+    assert main(["converse", "Jarvis, recommend a movie", "--data-dir", str(tmp_path), "--now", "100"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("[recommend] ") and "Recommendations for a movie" in out and "Pizza Guide" in out
+    assert calls == ["best movie recommendations"]
+
+    assert main(["converse", "Jarvis, search the web for best pizza", "--data-dir", str(tmp_path), "--now", "200"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("[websearch] ") and 'Web results for "best pizza"' in out and "Pizza Guide" in out
+    assert calls == ["best movie recommendations", "best pizza"]

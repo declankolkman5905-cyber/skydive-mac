@@ -5,7 +5,9 @@ have to repeat the wake word on every turn), automatic language detection,
 multi-turn context memory, natural spoken phrasing, clarifying questions when
 a request is incomplete, and safe action routing.
 
-100% local and offline: no paid APIs, keys, or cloud SDKs.
+Hands-free local commands stay offline; explicit web search or recommendation
+requests use the free keyless HTTPS search in websearch.py. No paid APIs, keys,
+or cloud SDKs.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import comms, diagnostics, language, research, smarthome, wakeword
+from . import comms, diagnostics, language, research, smarthome, voice, wakeword, websearch
 from .conversation_i18n import (
     BASE as _T_BASE,
     T as _T,
@@ -109,6 +111,12 @@ _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 _MD_NOISE_RE = re.compile(r"[`*_#>~]+")
 _NORM_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _LEAD_NOISE_RE = re.compile(r"^[\W_]+", re.UNICODE)
+
+
+def _web_request(command: str) -> voice.Request | None:
+    """The web search or recommendation request in `command`, if any."""
+    request = voice.match(command)
+    return request if request is not None and request.kind in ("websearch", "recommend") else None
 
 
 @dataclass
@@ -438,7 +446,7 @@ class HandsFreeSession:
                 return self._consume_pending(raw, command, lang_code, woke, confirm_risky, speak, runner, t)
 
         # 5) System diagnostics --------------------------------------------
-        if _DIAG_RE.search(match_cmd):
+        if _DIAG_RE.search(match_cmd) and _web_request(match_cmd) is None:
             self.memory.clear_pending()
             report = diagnostics.evaluate(diagnostics.collect())
             args = _diag_args(report)
@@ -517,7 +525,15 @@ class HandsFreeSession:
                 )
             return self._do_research(raw, topic, command, lang_code, woke, speak, runner, t)
 
-        # 9) Smalltalk -----------------------------------------------------
+        # 9) Free web search and recommendations ----------------------------
+        if (request := _web_request(match_cmd)) is not None:
+            self.memory.clear_pending()
+            kind = "recommend" if request.kind == "recommend" else "search"
+            reply = websearch.spoken_answer(request.query, kind=kind, search_fn=websearch.search)
+            self.memory.last_topic = request.query
+            return self._finish(raw, reply, lang_code, request.kind, "", {}, woke, True, True, speak, runner, t)
+
+        # 10) Smalltalk ----------------------------------------------------
         if _GREETING_RE.fullmatch(match_cmd):
             reply = _render(lang_code, "greeting")
             return self._finish(raw, reply, lang_code, "greeting", "greeting", {}, woke, True, False, speak, runner, t)
@@ -532,7 +548,7 @@ class HandsFreeSession:
                 raw, reply, lang_code, "capabilities", "capabilities", {}, woke, True, False, speak, runner, t
             )
 
-        # 10) Fallback chat ------------------------------------------------
+        # 11) Fallback chat ------------------------------------------------
         clean_cmd = command if len(command) <= 80 else command[:77].rstrip() + "..."
         self.memory.last_topic = command[:80]
         reply = _render(lang_code, "chat", text=clean_cmd)
@@ -553,6 +569,7 @@ class HandsFreeSession:
             or _HOME_RE.match(command)
             or _GREETING_RE.fullmatch(command)
             or _CAPS_RE.fullmatch(command)
+            or _web_request(command) is not None
         )
 
     def _speak_last_in(
