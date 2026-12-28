@@ -316,11 +316,7 @@ _TARGET_SYNONYM_GROUPS = (
     frozenset({"close", "dismiss"}),
     frozenset({"refresh", "reload"}),
 )
-_TARGET_SYNONYMS = {
-    word: group
-    for group in _TARGET_SYNONYM_GROUPS
-    for word in group
-}
+_TARGET_SYNONYMS = {word: group for group in _TARGET_SYNONYM_GROUPS for word in group}
 
 
 _TARGET_CONTEXT = frozenset(

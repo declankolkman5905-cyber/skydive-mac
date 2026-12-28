@@ -97,7 +97,11 @@ def memory_hint(text):
         "control again in the current screenshot and accessibility table, use only a unique current "
         "role-and-label match, and never reuse old coordinates. If a control is missing or ambiguous, "
         "plan from the current screen. The existing safety and confirmation rules still apply.\n"
-        + MEMORY_START + "\n" + body + "\n" + MEMORY_END
+        + MEMORY_START
+        + "\n"
+        + body
+        + "\n"
+        + MEMORY_END
     )
 
 
