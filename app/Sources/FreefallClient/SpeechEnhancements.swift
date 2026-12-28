@@ -15,6 +15,25 @@ enum SpeechRate {
     }
 }
 
+enum SpeechCadence {
+    /// The pause after one queued `say` line, before the next line begins.
+    /// Varying it with punctuation avoids the metronomic gap between every reply.
+    static func pauseAfter(_ text: String) -> TimeInterval {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last else { return 0 }
+
+        if trimmed.hasSuffix("...") || last == "…" { return 0.22 }
+        switch last {
+        case "?", "？": return 0.18
+        case "!", "！": return 0.15
+        case ".", "。": return 0.14
+        case ",", ";", ":", "，", "；", "：": return 0.07
+        default: return 0.035
+        }
+    }
+}
+
+
 enum ButlerVoiceQuality: Int, Equatable {
     case standard = 0
     case enhanced = 1

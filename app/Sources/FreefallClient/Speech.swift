@@ -42,7 +42,7 @@ public struct SpeechSettings: Equatable, Sendable {
         self.language = language
     }
 
-    public static let defaultCloudVoice = "onyx"
+    public static let defaultCloudVoice = "cedar"
     public static let cloudVoices = ["alloy", "ash", "ballad", "coral", "echo", "fable", "marin", "nova", "onyx", "sage", "shimmer", "verse", "cedar"]
 }
 
@@ -90,7 +90,7 @@ public final class SystemSpeech: SpeechEngine {
         u.voice = voice
         u.rate = rate
         u.preUtteranceDelay = 0
-        u.postUtteranceDelay = 0.12
+        u.postUtteranceDelay = SpeechCadence.pauseAfter(t)
         return u
     }
 
@@ -127,8 +127,12 @@ public final class OpenAISpeech: SpeechEngine {
     public static let endpoint = URL(string: "https://api.openai.com/v1/audio/speech")!
     public static let model = "gpt-4o-mini-tts"
     /// Supported by gpt-4o-mini-tts; legacy tts-1 models ignore this field.
-    public static let britishInstructions = "Speak in a calm, warm, polished British English male butler style. Use crisp diction and natural, lightly brisk pacing. Be courteous without being obsequious; keep dry wit understated. Keep serious topics plain and composed. Read only the supplied text in English; do not translate, paraphrase, or add words, stage directions, or dramatic pauses."
-    public static let multilingualInstructions = "Read only the supplied text in its original language. Preserve the wording and pronunciation; do not translate, paraphrase, or add words. Use calm, warm, clear diction and natural, lightly brisk pacing, without dramatic pauses."
+    public static let britishInstructions = """
+        Speak as a real, warm, articulate British English man, with the understated manner of a good butler rather than a theatrical character. Use a natural contemporary British accent, a relaxed mid-low register, conversational rhythm and gently varied intonation. Let clauses breathe: use light pauses at commas and natural pauses at sentence endings. Place subtle emphasis on meaningful words, but never sound like an announcer, a customer-service recording or an exaggerated RP performance. Keep acknowledgements relaxed and concise, not clipped or over-polished. Let dry wit remain understated and only use it where the supplied wording already invites it. For serious topics, be calm, direct and reassuring. Read only the supplied text in English; never add, remove, paraphrase, translate or narrate instructions.
+        """
+    public static let multilingualInstructions = """
+        Read the supplied text in its original language with a warm, natural, conversational voice. Use connected phrasing, gently varied intonation and a steady, relaxed pace. Preserve that language's natural rhythm and pronunciation; do not impose a British or English accent. Read only the supplied text; never add, remove, paraphrase or translate words.
+        """
 
     public static func instructions(for language: String) -> String {
         BritishButlerVoice.shouldUseBritishButler(for: language) ? britishInstructions : multilingualInstructions

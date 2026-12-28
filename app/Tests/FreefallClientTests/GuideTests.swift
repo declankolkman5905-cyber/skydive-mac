@@ -257,7 +257,7 @@ final class FakeSink: PCMSink {
         #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai), openAIKey: { "  " }) is SystemSpeech)
         #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai, voice: "nova"), openAIKey: { "k" }) is OpenAISpeech)
         let defaultCloud = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai), openAIKey: { "k" }) as? OpenAISpeech)
-        #expect(defaultCloud.voice == "onyx")
+        #expect(defaultCloud.voice == "cedar")
         // freefall-client and other configs without speech stay silent.
         #expect(ClientSession(config: SessionConfig()).speaker == nil)
     }
@@ -363,8 +363,10 @@ final class FakeSink: PCMSink {
         let request = tts.request(for: "**Good day**. [Guide](https://example.com).")
         let body = try #require(JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
         #expect(body["input"] as? String == "Good day. Guide.")
-        #expect(body["voice"] as? String == "onyx")
-        #expect((body["instructions"] as? String)?.contains("dry wit understated") == true)
+        #expect(body["voice"] as? String == "cedar")
+        #expect((body["instructions"] as? String)?.contains("natural contemporary British accent") == true)
+        #expect((body["instructions"] as? String)?.contains("theatrical character") == true)
+        #expect((body["instructions"] as? String)?.contains("dry wit remain understated") == true)
         let french = try #require(Speech.make(SpeechSettings(enabled: true, engine: .openai, language: "fr"), openAIKey: { "k" }) as? OpenAISpeech)
         #expect(french.requestInstructions == OpenAISpeech.multilingualInstructions)
     }
@@ -376,6 +378,19 @@ final class FakeSink: PCMSink {
         #expect(SpeechRate.normalized(Double.infinity) == SpeechRate.defaultValue)
         #expect(SystemSpeech(rate: Double.nan).rate.isFinite)
         #expect(OpenAISpeech(key: "k", rate: Double.nan, sink: FakeSink()).speed.isFinite)
+    }
+
+    @Test func systemSpeechUsesHumanSentenceAndClausePauses() throws {
+        #expect(SpeechCadence.pauseAfter("One moment,") == 0.07)
+        #expect(SpeechCadence.pauseAfter("Certainly.") == 0.14)
+        #expect(SpeechCadence.pauseAfter("Would you like me to continue?") == 0.18)
+        #expect(SpeechCadence.pauseAfter("Of course!") == 0.15)
+        #expect(SpeechCadence.pauseAfter("Let me think...") == 0.22)
+        #expect(SpeechCadence.pauseAfter("A short acknowledgement") == 0.035)
+
+        let system = SystemSpeech()
+        #expect(try #require(system.utterance("Certainly.")).postUtteranceDelay == 0.14)
+        #expect(try #require(system.utterance("Would you like me to continue?")).postUtteranceDelay == 0.18)
     }
 
     @Test func successfulCloudResponseWithoutPlayableAudioUsesTheLocalVoice() async {
