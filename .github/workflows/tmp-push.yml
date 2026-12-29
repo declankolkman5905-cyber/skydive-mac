@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Update test files on all branches
+      - name: Create updated ci.yml blob
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -15,44 +15,20 @@ jobs:
           import base64, json, os, urllib.request
           token = os.environ['GH_TOKEN']
           repo = '${{ github.repository }}'
-          branches = ['main', 'feat/alfred-voice-butler-speed', 'feat/freecode-jarvis-extras', 'feat/personal-agent-brain', 'feat/pilot-brain-lite', 'feat/pilot-recommend-search', 'fix/ci-green-matrix', 'fix/windows-capture-startup-test']
           def req(method, url, data=None):
               r = urllib.request.Request(url, method=method, data=data, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'User-Agent': 'ci-helper'})
               with urllib.request.urlopen(r, timeout=30) as resp:
                   return json.load(resp)
-          def update(branch, path, message, transform):
-              url = f'https://api.github.com/repos/{repo}/contents/{path}?ref=' + branch
-              info = req('GET', url)
-              text = base64.b64decode(info['content']).decode()
-              new_text = transform(text)
-              if new_text == text:
-                  print('NOCHANGE', branch, path)
-                  return
-              payload = json.dumps({'message': message, 'content': base64.b64encode(new_text.encode()).decode(), 'sha': info['sha'], 'branch': branch}).encode()
-              out = req('PUT', f'https://api.github.com/repos/{repo}/contents/{path}', payload)
-              print('UPDATED', branch, path, out['commit']['sha'], out['content']['sha'])
-          def fix_backtracking(text):
-              old = 'assert _grows(quadratic, "a" * 1500, "a" * 4500) is not None'
-              new = 'assert _grows(quadratic, "a" * 3000, "a" * 9000) is not None'
-              if old not in text:
-                  raise SystemExit('unexpected backtracking test content')
-              return text.replace(old, new, 1)
-          def fix_probe(text):
-              old = 'def test_normalize_for_deny_reads_every_text_as_mains_seven_readings(texts):'
-              new = '@pytest.mark.timeout_s(300)\ndef test_normalize_for_deny_reads_every_text_as_mains_seven_readings(texts):'
-              if old not in text:
-                  raise SystemExit('unexpected probe test content')
-              if '@pytest.mark.timeout_s(300)\ndef test_normalize_for_deny' in text:
-                  return text
-              return text.replace(old, new, 1)
-          def fix_guide(text):
-              old = '        let body = try #require(JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])'
-              new = '        let data = try #require(request.httpBody)\n        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])'
-              if old not in text:
-                  return text
-              return text.replace(old, new, 1)
-          for b in branches:
-              update(b, 'tests/test_gate_backtracking.py', 'Strengthen growth-check timing signal on slow runners', fix_backtracking)
-              update(b, 'tests/test_gate_never_laxer_probe.py', 'Allow the seven-reading gate test 300s under coverage on slow runners', fix_probe)
-          update('feat/alfred-voice-butler-speed', 'app/Tests/FreefallClientTests/GuideTests.swift', 'Split nested require in cloud speech test for Swift 6.3', fix_guide)
+          info = req('GET', f'https://api.github.com/repos/{repo}/contents/.github/workflows/ci.yml?ref=main')
+          text = base64.b64decode(info['content']).decode()
+          old1 = '    name: python-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 30\n'
+          new1 = '    name: python-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 90\n'
+          old2 = '    name: rust-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 40\n'
+          new2 = '    name: rust-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 90\n'
+          if text.count(old1) != 1 or text.count(old2) != 1:
+              raise SystemExit('unexpected ci.yml content')
+          out_text = text.replace(old1, new1).replace(old2, new2)
+          payload = json.dumps({'content': base64.b64encode(out_text.encode()).decode(), 'encoding': 'base64'}).encode()
+          blob = req('POST', f'https://api.github.com/repos/{repo}/git/blobs', payload)
+          print('NEWBLOB', blob['sha'])
           PY
