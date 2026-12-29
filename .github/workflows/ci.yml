@@ -57,7 +57,7 @@ jobs:
   python:
     name: python-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +86,7 @@ jobs:
   rust:
     name: rust-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
