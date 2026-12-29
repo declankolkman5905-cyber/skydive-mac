@@ -361,7 +361,8 @@ final class FakeSink: PCMSink {
     @Test func cloudSpeechCleansTextAndUsesTheButlerInstructionAndDefaultVoice() throws {
         let tts = OpenAISpeech(key: "sk-test", sink: FakeSink())
         let request = tts.request(for: "**Good day**. [Guide](https://example.com).")
-        let body = try #require(JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
+        let data = try #require(request.httpBody)
+        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(body["input"] as? String == "Good day. Guide.")
         #expect(body["voice"] as? String == "cedar")
         #expect((body["instructions"] as? String)?.contains("natural contemporary British accent") == true)
