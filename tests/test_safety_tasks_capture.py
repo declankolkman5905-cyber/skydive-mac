@@ -100,8 +100,10 @@ def test_windows_normalizing_only_adds_denies(monkeypatch):
 
 
 def test_windows_deny_check_stays_fast_at_the_type_cap():
-    # Long caret, backtick, quote, backslash and wrapper runs: both Windows
-    # scans together stay well under 50 ms at MAX_TYPE_CHARS.
+    # Long caret, backtick, quote, backslash and wrapper runs: the three
+    # Windows scans together stay under the slow-runner bound at MAX_TYPE_CHARS.
+    # They take about 70 ms on a loaded Intel CI Mac; a backtracking regression
+    # is a hundreds-of-milliseconds blowup per scan, so 200 ms still catches it.
     from freefall.commands import MAX_TYPE_CHARS
     from freefall.safety.gate import WINDOWS_DENY_COMMAND, normalize_windows_for_deny
 
@@ -152,7 +154,7 @@ def test_windows_deny_check_stays_fast_at_the_type_cap():
         raw = min(_deny_seconds(WINDOWS_DENY_COMMAND, str, text) for _ in range(3))
         normalized = min(_deny_seconds(WINDOWS_DENY_COMMAND, normalize_windows_for_deny, text) for _ in range(3))
         expanded = min(_deny_seconds(WINDOWS_DENY_COMMAND, _expanded, text) for _ in range(3))
-        assert raw + normalized + expanded < 0.05, (unit, raw, normalized, expanded)
+        assert raw + normalized + expanded < SLOW_DENY_S, (unit, raw, normalized, expanded)
 
 
 def test_windows_launch_check_stays_fast_at_the_type_cap():
@@ -200,7 +202,7 @@ def test_windows_launch_check_stays_fast_at_the_type_cap():
         raw = min(_deny_seconds(WINDOWS_DENY_LAUNCH, str, text) for _ in range(3))
         normalized = min(_deny_seconds(WINDOWS_DENY_LAUNCH, normalize_windows_for_deny, text) for _ in range(3))
         expanded = min(_deny_seconds(WINDOWS_DENY_LAUNCH, _expanded, text) for _ in range(3))
-        assert raw + normalized + expanded < 0.05, (unit, raw, normalized, expanded)
+        assert raw + normalized + expanded < SLOW_DENY_S, (unit, raw, normalized, expanded)
     # One switch and a long separator: the separator and the value once
     # both matched a colon.
     for head, fill in (("pwsh -w", ":"), ("pwsh -w ", ":"), ("cmd /v", ":"), ("pwsh -w", " :")):
@@ -208,7 +210,7 @@ def test_windows_launch_check_stays_fast_at_the_type_cap():
         raw = min(_deny_seconds(WINDOWS_DENY_LAUNCH, str, text) for _ in range(3))
         normalized = min(_deny_seconds(WINDOWS_DENY_LAUNCH, normalize_windows_for_deny, text) for _ in range(3))
         expanded = min(_deny_seconds(WINDOWS_DENY_LAUNCH, _expanded, text) for _ in range(3))
-        assert raw + normalized + expanded < 0.05, (head, fill, raw, normalized, expanded)
+        assert raw + normalized + expanded < SLOW_DENY_S, (head, fill, raw, normalized, expanded)
 
 
 def test_rule_confirm_beats_low_risk():
@@ -431,7 +433,7 @@ def test_long_whitespace_after_a_windows_shell_stays_fast(shell):
 
     text = shell + " " * (MAX_TYPE_CHARS - len(shell) - 1) + "x"
     best = min(_deny_seconds(WINDOWS_DENY_TEXT, str, text) for _ in range(3))
-    assert best < 0.05, (shell, best)
+    assert best < SLOW_DENY_S, (shell, best)
     assert not WINDOWS_DENY_TEXT.search(text)
     deny = shell + " " * (MAX_TYPE_CHARS - len(shell) - 8) + "del x\\y"
     assert WINDOWS_DENY_TEXT.search(deny), shell
