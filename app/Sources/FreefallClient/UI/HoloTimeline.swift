@@ -66,8 +66,8 @@ struct HoloTimeline {
         let gridOpacity = (stage == .link ? clamp(t / 0.45) : 1) * fade
         let hudOpacity = (stage == .link ? clamp(t / 0.42) : 1) * fade
 
-        var scanPosition = 0
-        var scanOpacity = 0
+        var scanPosition: Double = 0
+        var scanOpacity: Double = 0
         if stage == .scan {
             scanPosition = reduceMotion ? 0.5 : 1 - progress
             scanOpacity = reduceMotion ? 0 : (min(1, progress * 8) * min(1, (1 - progress) * 6))
