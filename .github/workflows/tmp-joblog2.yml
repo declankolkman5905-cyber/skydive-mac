@@ -1,10 +1,5 @@
 name: joblog2
-on:
-  workflow_dispatch:
-    inputs:
-      job_id:
-        required: true
-        default: '162286456950'
+on: push
 permissions:
   actions: read
   contents: read
@@ -16,9 +11,8 @@ jobs:
       - name: Fetch and summarize job log
         env:
           GH_TOKEN: ${{ github.token }}
-          JOB_ID: ${{ inputs.job_id }}
         run: |
-          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID/logs" -o /tmp/job.log
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/162286456950/logs" -o /tmp/job.log
           echo "SIZE $(wc -c < /tmp/job.log)"
           grep -nE 'FAILED|ERROR|Error|short test summary|tests failed|AssertionError|Timeout|failed' /tmp/job.log | tail -80 || true
           echo '---TAIL---'
