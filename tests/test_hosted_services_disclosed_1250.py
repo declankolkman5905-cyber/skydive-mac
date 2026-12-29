@@ -27,8 +27,8 @@ from freefall import server as server_mod
 from freefall.config import Config
 from freefall.server.dispatch import MissingKey
 
-HOSTED_DECIDER = Config().decider
-HOSTED_STT = Config().stt
+HOSTED_DECIDER = "openai:gpt-6-luna"
+HOSTED_STT = "openai:gpt-4o-mini-transcribe"
 PLANNER = "anthropic:claude-sonnet-5"
 
 
@@ -58,9 +58,9 @@ def serve_config(env, *argv):
     return seen["cfg"]
 
 
-def test_the_premise_a_key_in_the_shell_picks_openai(env):
+def test_the_premise_a_key_in_the_shell_keeps_the_checker_local(env):
     cfg = serve_config(env)
-    assert (cfg.decider, cfg.stt) == (HOSTED_DECIDER, HOSTED_STT)
+    assert (cfg.decider, cfg.stt) == ("local", HOSTED_STT)
     assert HOSTED_DECIDER.startswith("openai:") and HOSTED_STT.startswith("openai:")
 
 
@@ -69,10 +69,9 @@ def test_only_named_hosted_keeps_unnamed_jobs_on_this_computer(env, capsys):
     assert (cfg.provider, cfg.decider, cfg.stt) == (PLANNER, "local", "off")
     out = capsys.readouterr().out
     assert (
-        f"note: this brain sends data only to hosted services you named, so the safety check uses the offline 'local' checker instead of {HOSTED_DECIDER}"
-        in out
+        "note: this brain sends data only to hosted services you named, so push to talk does not send your voice to "
+        f"{HOSTED_STT}" in out
     )
-    assert f"push to talk does not send your voice to {HOSTED_STT}" in out
     assert "Settings > Voice" not in out  # the Windows client has no Settings window
 
 

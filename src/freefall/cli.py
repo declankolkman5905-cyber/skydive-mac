@@ -619,20 +619,40 @@ def _model_fixes(
     app: tuple[str | None, bool | None],
 ) -> None:
     vendor, _ = split_spec(cfg.provider)
-    usable = bool(key_vendors) or bool(local_up)
-    if not usable and sys.platform == "win32":
+    # A selected local provider is usable only when that server has a model;
+    # unrelated API keys must never make it look ready or trigger a paid route.
+    local_selected = vendor in LOCAL_SERVERS
+    usable = vendor in local_up if local_selected else (bool(key_vendors) or bool(local_up))
+    if local_selected and vendor not in local_up:
+        name, start = LOCAL_SERVERS[vendor]
+        try:
+            where = f" at {cfg.base_url(vendor)}"
+        except ValueError:
+            where = ""
+        alt = next((f"--provider {v}:<model>" for v in LOCAL_SERVERS if v in local_up), None)
+        alt = alt or next(
+            (f"--provider {DEFAULT_PING_MODELS[v]}" for v in DEFAULT_PING_MODELS if v in key_vendors), None
+        )
+        hint = f", or use a model that is ready: {alt}" if alt else ""
+        pull = ""
+        if vendor == "ollama":
+            _, model = split_spec(cfg.provider)
+            pull = f" and load the model with 'ollama pull {model or 'qwen3.5:2b'}'"
         fixes.append(
-            "No model is reachable. Set $env:OPENROUTER_API_KEY in PowerShell or start Ollama. "
+            f"The configured model {cfg.provider} runs on {name}, which is not serving any model{where}. "
+            f"Start it ({start}){pull}{hint}."
+        )
+    elif not usable and sys.platform == "win32":
+        fixes.append(
+            "No model is reachable. Set up a local Ollama model, or explicitly choose a hosted provider. "
             "For an offline demo run freefall run --provider fake:demo --text hi"
         )
     elif not usable:
         fixes.append(
-            "No model is reachable: no API key in the environment and no local server running. Pick one: "
-            "export OPENROUTER_API_KEY=... (one key, many models), start Ollama (ollama serve), or "
-            "use your ChatGPT plan: install the Codex CLI, run codex login, then --provider chatgpt:. "
-            "Using the app instead? Paste the key in Freefall.app > Settings > Models; the app hands it "
-            "only to the brain it starts, not to this terminal. To try it with no model at all: "
-            "freefall run --provider fake:demo --text hi"
+            "No model is reachable. Start Ollama with 'ollama serve' and pull the recommended local model "
+            "with 'ollama pull qwen3.5:2b'. No API key or paid model is needed. Hosted providers can be "
+            "selected manually in Settings > Models if you deliberately want to use one. For a no-model "
+            "dry run use freefall run --provider fake:demo --text hi."
         )
     elif not _vendor_has_key(cfg, cfg.provider):
         # The key's vendor, not the spec's: claude:... and openai-responses:...
@@ -646,21 +666,6 @@ def _model_fixes(
         if app_name and APP_PROVIDERS.get(app_name.lower()) != key_vendor:
             fix += f" This is only for a brain you start in this terminal: Freefall.app uses {app_name}."
         fixes.append(fix)
-    elif vendor in LOCAL_SERVERS and vendor not in local_up:
-        name, start = LOCAL_SERVERS[vendor]
-        try:
-            where = f" at {cfg.base_url(vendor)}"
-        except ValueError:
-            where = ""
-        alt = next((f"--provider {v}:<model>" for v in LOCAL_SERVERS if v in local_up), None)
-        alt = alt or next(
-            (f"--provider {DEFAULT_PING_MODELS[v]}" for v in DEFAULT_PING_MODELS if v in key_vendors), None
-        )
-        hint = f", or use a model that is ready: {alt}" if alt else ""
-        fixes.append(
-            f"The configured model {cfg.provider} runs on {name}, which is not serving any model{where}. "
-            f"Start it ({start}) and load a model{hint}."
-        )
     app_name, app_key_saved = app
     app_account = KEY_ENV_FOR.get(APP_PROVIDERS.get((app_name or "").lower(), ""))
     if app_name and app_account and app_key_saved is False:
@@ -1789,6 +1794,7 @@ def serve_notes(cfg: Config) -> list[str]:
         cfg.stt = "off"
     from_app = os.environ.get(APP_KEYS_ENV)
     key_vendor = _key_vendor(cfg.provider)
+    vendor, model = split_spec(cfg.provider)
     from .providers import spec_problem
 
     if why := spec_problem(cfg.provider):
@@ -1820,6 +1826,12 @@ def serve_notes(cfg: Config) -> list[str]:
         supplied = set(filter(None, (from_app or "").split(",")))
         where = "from Freefall.app (Keychain)" if src in supplied else "from this environment"
         notes.append(f"model {cfg.provider} uses {src}, {where}")
+    elif vendor in LOCAL_SERVERS:
+        name, start = LOCAL_SERVERS[vendor]
+        note = f"model {cfg.provider} runs on {name} on this computer; if it is not ready, start it ({start})"
+        if vendor == "ollama" and model:
+            note += f" and load the model with 'ollama pull {model}'"
+        notes.append(note + ".")
     from .audio.stt import LOCAL_VENDOR, LocalURLError, language_name, loopback_url, safe_url, setting_detail
 
     if split_spec(cfg.stt)[0] == LOCAL_VENDOR:

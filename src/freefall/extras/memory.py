@@ -33,6 +33,8 @@ CHUNK_CHARS = 800
 CHUNK_OVERLAP = 100
 EMBED_BATCH = 16
 MAX_INDEX_CHARS = 2_000_000
+RECALL_LIMIT = 3
+RECALL_CHARS = 240
 
 
 @dataclass(frozen=True)
@@ -397,6 +399,43 @@ def search(
             )
     scored.sort(key=lambda h: h.score, reverse=True)
     return scored[: max(1, k)]
+
+
+def format_hits(hits: list[Hit], *, limit: int = RECALL_LIMIT, chars: int = RECALL_CHARS) -> list[str]:
+    """Short one-line excerpts (title, source, text) for the planner prompt."""
+    out: list[str] = []
+    for hit in hits[: max(1, limit)]:
+        text = " ".join(hit.text.split())
+        if len(text) > chars:
+            text = text[: chars - 3].rstrip() + "..."
+        title = " ".join(hit.title.split()) or "Untitled"
+        out.append(f"{title} ({hit.source}): {text}")
+    return out
+
+
+def recall(
+    query: str,
+    data_dir: str | Path,
+    *,
+    k: int = RECALL_LIMIT,
+    embed: ollama.Transport | None = None,
+    base_url: str | None = None,
+) -> list[str]:
+    """Closest local memory excerpts for a task, as short private hints.
+
+    Reads only the saved local index and asks local Ollama for one embedding.
+    Returns [] when there is no index, the query is empty, or local Ollama is
+    not available. It never builds an index or downloads anything.
+    """
+    text = " ".join(str(query or "").split())[:2000]
+    if not text:
+        return []
+    try:
+        index = load_index(data_dir)
+        hits = search(index, text, embed=embed, base_url=base_url, k=max(1, min(6, int(k))))
+    except (ValueError, ollama.OllamaError):
+        return []
+    return format_hits(hits, limit=k)
 
 
 def status(data_dir: str | Path) -> dict:

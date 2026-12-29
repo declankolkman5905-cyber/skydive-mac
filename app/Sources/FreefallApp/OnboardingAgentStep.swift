@@ -272,6 +272,8 @@ extension OnboardingView {
                        value: showManual ? "Open" : "Closed")
             if showManual {
                 VStack(alignment: .leading, spacing: 10) {
+                    Text("Local Ollama runs on this Mac without per-token fees. Hosted providers may charge for every request; choose one only if you deliberately want paid cloud inference.")
+                        .font(.footnote).foregroundStyle(OB.ink2)
                     OBSegments(label: "Provider", options: Self.manualProviders,
                                selection: Binding(get: { state.provider }, set: { pick($0) }))
                     if Self.manualProviders.contains(where: { $0.value == state.provider }) {

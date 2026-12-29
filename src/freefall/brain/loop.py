@@ -714,6 +714,7 @@ class Brain:
         pointer=None,
         elements=None,
         app_notes=None,
+        memory_recall: Callable[[str], list[str]] | None = None,
         front_app: FrontApp | None = None,
         frames_held: Callable[[], tuple[str, float] | None] | None = None,
         frame_ready: Callable[[Frame], bool] | None = None,
@@ -745,6 +746,8 @@ class Brain:
         self._target_pending = False
         # The user's per-app notes (app_notes.AppNotes); None = none sent.
         self.app_notes = app_notes
+        # Local memory recall for a task (extras.memory.recall); None = none sent.
+        self.memory_recall = memory_recall
         # Pointer lane for `point "..."` lines; None = not available here.
         self.pointer = pointer
         # Accessibility element tables from the client (elements.ElementStore);
@@ -796,6 +799,7 @@ class Brain:
         self.hints: list[str] = []
         # Hints that go to the model but stay out of run logs (the user's memory).
         self.private_hints: list[str] = []
+        self.memory_hints: list[str] = []  # this run's local memory excerpts (private, not logged)
         self.timings: list[ActionTiming] = []
         self.extra_images: list[Frame] = []
         self._inspect_source: Frame | None = None
@@ -2420,6 +2424,7 @@ class Brain:
             feedback=self.feedback,
             tasks_summary=self.tasks.summary(),
             notes=self.tasks.notes(a.id) if a and a.status != "done" else [],  # notes(None) includes every task
+            memory=self.memory_hints or None,
             transcript=self.transcript,
             cursor_px=cursor_px,
             hints=self.hints,
@@ -2431,9 +2436,14 @@ class Brain:
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
         )
         context = build_context(**parts)
-        # Private hints (the user's memory) and per-app notes reach the model but never the run log.
+        # Private hints (the user's memory), local memory excerpts and per-app notes reach the model but never the run log.
         logged = build_context(
-            **{**parts, "hints": [h for h in self.hints if h not in self.private_hints], "app_notes": None}
+            **{
+                **parts,
+                "hints": [h for h in self.hints if h not in self.private_hints],
+                "memory": None,
+                "app_notes": None,
+            }
         )
         self.feedback = []
         images = list(frames) + self.extra_images
@@ -3401,6 +3411,23 @@ class Brain:
             self.feedback.append("The user interrupted; re-check the screen before acting.")
         return None
 
+    def _recall_memory(self, task: str) -> list[str]:
+        """Up to three short private memory excerpts for a task, or none."""
+        if self.memory_recall is None:
+            return []
+        try:
+            found = self.memory_recall(task) or []
+        except Exception:  # local memory must never stop a task
+            return []
+        out: list[str] = []
+        for hint in list(found):
+            text = " ".join(str(hint).split())[:400]
+            if text and text not in out:
+                out.append(text)
+            if len(out) == 3:
+                break
+        return out
+
     # -------------------------------------------------------------------- run
     async def run(self, task: str) -> RunResult:
         """Run a task. Held keys and buttons are released however it ends,
@@ -3426,6 +3453,7 @@ class Brain:
 
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self.memory_hints = await asyncio.to_thread(self._recall_memory, task) if self.memory_recall else []
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:

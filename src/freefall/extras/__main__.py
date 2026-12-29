@@ -171,6 +171,17 @@ def cmd_memory(args: argparse.Namespace) -> int:
                     print("Privacy & Security, allow this terminal under Full Disk Access (mail, safari) or")
                     print("Automation (notes), then index again.")
             return 0
+        if action == "recall":
+            query = " ".join(args.query)
+            hints = memory.recall(query, folder, base_url=args.base_url)
+            if args.json:
+                _print_json({"query": query, "hints": hints})
+            elif not hints:
+                print("No local memory hints (no index, nothing relevant, or local Ollama is not running).")
+            else:
+                for hint in hints:
+                    print(f"- {hint}")
+            return 0
         if action == "search":
             index = memory.load_index(folder)
             hits = memory.search(index, " ".join(args.query), base_url=args.base_url, k=args.k)
@@ -394,6 +405,9 @@ def build_parser() -> argparse.ArgumentParser:
     mser.add_argument("query", nargs="+")
     mser.add_argument("-k", type=int, default=5, help="number of hits (default 5)")
     mser.add_argument("--base-url", help="local Ollama URL (localhost only)")
+    mrec = ms.add_parser("recall", help="preview the local memory excerpts a task planner would get")
+    mrec.add_argument("query", nargs="+")
+    mrec.add_argument("--base-url", help="local Ollama URL (localhost only)")
     mem.set_defaults(func=cmd_memory)
 
     rt = sub.add_parser("routine", help="watch me once: record clicks into a named routine")

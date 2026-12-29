@@ -84,11 +84,70 @@ def test_choice_prefers_the_option_sharing_most_words():
     assert sum(a.probabilities.values()) == pytest.approx(1.0)
 
 
-def test_choice_with_no_overlap_picks_the_first_option():
+def test_choice_with_no_overlap_does_not_guess():
     q = Question("target", "choice", "Which?", options=["alpha", "beta"])
     (a,) = decide(q, text="nothing in common")
-    assert a.choice == "alpha"
+    assert a.choice is None
     assert a.probabilities["alpha"] == pytest.approx(0.5)
+    assert a.probabilities["beta"] == pytest.approx(0.5)
+
+
+def test_target_matching_ignores_instruction_filler():
+    q = Question("target", "choice", "Which?", options=["Search", "Save", "Cancel"])
+    (a,) = decide(q, text="User said: click that Save button")
+    assert a.choice == "Save"
+
+
+def test_target_matching_prefers_the_complete_multiword_label():
+    q = Question("target", "choice", "Which?", options=["Save As", "Open Recent", "Close Tab"])
+    (a,) = decide(q, text="User said: open the recent file")
+    assert a.choice == "Open Recent"
+
+
+def test_target_matching_handles_unicode_width_and_simple_inflections():
+    fullwidth = Question("target", "choice", "Which?", options=["Display", "Ｓｅｔｔｉｎｇ"])
+    (a,) = decide(fullwidth, text="open settings")
+    assert a.choice == "Ｓｅｔｔｉｎｇ"
+
+
+def test_target_matching_tolerates_an_obvious_typo():
+    q = Question("target", "choice", "Which?", options=["Settings", "Security"])
+    (a,) = decide(q, text="open setings")
+    assert a.choice == "Settings"
+
+
+def test_target_matching_returns_no_choice_for_ambiguous_candidates():
+    q = Question("target", "choice", "Which?", options=["Save", "Cancel"])
+    (a,) = decide(q, text="User said: click that")
+    assert a.choice is None
+
+
+@pytest.mark.parametrize(
+    ("utterance", "options", "expected"),
+    [
+        ("open settings", ["System Preferences", "Security"], "System Preferences"),
+        ("find the file", ["Search", "Downloads"], "Search"),
+        ("go to the previous page", ["Back", "Next"], "Back"),
+        ("continue to the next step", ["Back", "Continue"], "Continue"),
+        ("close the popup", ["Dismiss", "Save"], "Dismiss"),
+        ("reload the page", ["Refresh", "Home"], "Refresh"),
+    ],
+)
+def test_target_matching_understands_common_ui_equivalents(utterance, options, expected):
+    (answer,) = decide(Question("target", "choice", "Which?", options=options), text=utterance)
+    assert answer.choice == expected
+
+
+def test_target_matching_ui_equivalents_do_not_override_exact_wording():
+    q = Question("target", "choice", "Which?", options=["Settings", "Preferences"])
+    (answer,) = decide(q, text="open preferences")
+    assert answer.choice == "Preferences"
+
+
+def test_target_matching_keeps_unrelated_labels_unmatched():
+    q = Question("target", "choice", "Which?", options=["History", "Downloads"])
+    (answer,) = decide(q, text="open preferences")
+    assert answer.choice is None
 
 
 def test_choice_without_options_has_no_answer():

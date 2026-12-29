@@ -2,24 +2,27 @@ import Foundation
 import Testing
 @testable import FreefallCore
 
-/// X, 16 Dec: "overhyped, lots of options but not working very well". Picking
-/// Local gave a 7B Qwen2.5-VL that clicks in pixels, while the README already
-/// recommends the smaller Qwen3-VL 4B (0-1000 grid, mapped by the brain), and
-/// onboarding only said "pull the model once" without naming it.
+/// The local-first default is the single approved small vision model for this Mac.
 @Suite struct LocalModelDefaultTests {
-    @Test func localDefaultsToTheModelTheReadmeRecommends() {
-        #expect(BrainLaunch.provider(named: "Local").defaultModel == "qwen3-vl:4b-instruct")
-        #expect(BrainLaunch.spec(provider: "Local", model: "") == "ollama:qwen3-vl:4b-instruct")
-        #expect(BrainLaunch.spec(provider: "Local", model: "llava") == "ollama:llava", "a chosen model still wins")
+    @Test func localDefaultsToTheApprovedModel() {
+        #expect(BrainLaunch.provider(named: "Local").defaultModel == "qwen3.5:2b")
+        #expect(ModelChoice.defaultProvider == "Local")
+        #expect(ModelChoice.defaultModel == "qwen3.5:2b")
+        #expect(ModelChoice.defaultSpec == "ollama:qwen3.5:2b")
+        #expect(BrainLaunch.spec(provider: "Local", model: "") == "ollama:qwen3.5:2b")
+        #expect(BrainLaunch.spec(provider: "Local", model: "llava") == "ollama:llava",
+                "an explicitly chosen model still wins")
     }
 
-    @Test func onboardingNamesTheExactPullCommand() {
+    @Test func onboardingNamesTheExactPullCommandAndCurrentSize() {
         let empty = BrainLaunch.localPullHint(model: "")
-        #expect(empty.contains("ollama pull qwen3-vl:4b-instruct once in Terminal (a 3.3 GB download)"))
+        #expect(empty.contains("ollama pull qwen3.5:2b once in Terminal (about 2.7–3.1 GB)"))
+        #expect(empty.contains("No key, no paid API and no cloud fallback."))
         #expect(empty.contains("Freefall never downloads it for you."))
-        #expect(BrainLaunch.localPullHint(model: "qwen3-vl:4b-instruct") == empty)
+        #expect(BrainLaunch.localPullHint(model: "qwen3.5:2b") == empty)
+
         let other = BrainLaunch.localPullHint(model: " llava:13b ")
         #expect(other.contains("ollama pull llava:13b once in Terminal."))
-        #expect(!other.contains("GB"), "the size is known only for the default")
+        #expect(!other.contains("GB"), "the size is known only for the approved default")
     }
 }

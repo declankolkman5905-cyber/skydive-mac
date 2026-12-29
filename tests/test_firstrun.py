@@ -57,7 +57,7 @@ def test_doctor_all_good(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "x")
     monkeypatch.setenv("OPENAI_API_KEY", "x")
-    assert doctor_fixes(ALL_OK, {"openrouter", "openai"}, set(), Config()) == []
+    assert doctor_fixes(ALL_OK, {"openrouter", "openai"}, {"ollama"}, Config()) == []
     assert doctor_notes(Config()) == []
 
 
@@ -70,10 +70,11 @@ def test_doctor_explains_missing_permissions_and_keys(monkeypatch):
     assert "Screen Recording is off" in text and "turn on Terminal" in text
     assert "Privacy_ScreenCapture" in text
     assert "Microphone is blocked for Terminal" in text
-    assert "No model is reachable" in text and "fake:demo" in text
+    assert "The configured model ollama:qwen3.5:2b runs on Ollama" in text and "ollama pull qwen3.5:2b" in text
     assert not any("MISSING" in f for f in fixes)
-    assert "offline 'local' checker" in doctor_notes(Config())[0]
-    assert "set OPENAI_API_KEY" in doctor_notes(Config())[0]
+    hosted_decider = Config(decider="openai:gpt-6-luna")
+    assert "offline 'local' checker" in doctor_notes(hosted_decider)[0]
+    assert "set OPENAI_API_KEY" in doctor_notes(hosted_decider)[0]
     # A Gemini Decision checker names the key it reads.
     note = doctor_notes(Config(decider="gemini-decision"))[0]
     assert "gemini-decision has no key" in note and "set GEMINI_API_KEY" in note and "OPENAI" not in note
