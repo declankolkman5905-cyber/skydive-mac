@@ -22,7 +22,7 @@ public enum AlfredHologram {
         guard duration > 0 else { return 1 }
         let elapsed = now - start
         if elapsed <= 0 { return 0 }
-        if elapsed >= duration { return 1 }
+        if elapsed >= duration - 1e-9 { return 1 }
         return elapsed / duration
     }
 
