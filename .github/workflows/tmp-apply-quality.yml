@@ -10,14 +10,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ci-log-helper
-          fetch-depth: 0
-      - name: Build candidate commit from main and publish its object to a temporary ref
-        run: |
-          cat helper/q0.b64 helper/q1.b64 helper/q2.b64 helper/q3.b64 | base64 -d > /tmp/quality.patch.gz
-          gzip -dc /tmp/quality.patch.gz > /tmp/quality.patch
-          git fetch --no-tags origin main
-          git checkout -B main FETCH_HEAD
-          git -c user.name='declankolkman5905-cyber' -c user.email='declan.kolkman5905@gmail.com' am /tmp/quality.patch
-          git --no-pager diff --stat FETCH_HEAD..HEAD
-          git push origin HEAD:refs/heads/quality-candidate
-          echo "NEW_MAIN $(git rev-parse HEAD)"
+          persist-credentials: false
+      - name: Create quality commit through the Git Data API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 helper/apply_quality.py
