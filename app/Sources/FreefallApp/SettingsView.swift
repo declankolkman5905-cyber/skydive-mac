@@ -86,6 +86,21 @@ struct SettingsView: View {
                 }
                 Toggle("Show the buddy", isOn: $state.showBuddy)
                 Toggle("Follow my cursor when idle", isOn: $state.followCursor)
+                Toggle("Show Alfred", isOn: $state.companion.alfredEnabled)
+                Picker("Alfred side", selection: $state.companion.alfredSide) {
+                    Text("Right").tag("right")
+                    Text("Left").tag("left")
+                }
+                .pickerStyle(.segmented)
+                .disabled(!state.companion.alfredEnabled)
+                Picker("Sip tea every", selection: $state.companion.alfredSipMinutes) {
+                    ForEach(CompanionSettings.allowedAlfredSipMinutes, id: \.self) { minutes in
+                        Text("\(minutes) min").tag(minutes)
+                    }
+                }
+                .disabled(!state.companion.alfredEnabled)
+                Button("Preview sip") { state.alfred.previewSip() }
+                    .disabled(!state.companion.alfredEnabled)
             }
             Section(header: FormHeader("Drawing on screen")) {
                 Toggle(isOn: $state.drawingOn) {

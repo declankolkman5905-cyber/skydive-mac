@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import callmode, failure, heartbeat, homework, memory, modes, ollama, watchme, workflows
+from . import callmode, failure, heartbeat, homework, jarvis_cli, memory, modes, ollama, watchme, workflows
 
 
 def _data_dir(args: argparse.Namespace) -> Path:
@@ -442,6 +442,8 @@ def build_parser() -> argparse.ArgumentParser:
     wr.add_argument("name")
     wr.add_argument("--value", default="", help="text to put in place of {value}")
     wf.set_defaults(func=cmd_workflow)
+
+    jarvis_cli.register(sub, _data_dir, _print_json)
 
     return parser
 

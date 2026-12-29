@@ -22,6 +22,8 @@ public final class AlfredModel: ObservableObject {
     @Published public private(set) var time: Double = 0
     @Published public var side: Side = .right
     @Published public var visible = false
+    /// Linear progress (0...1) of the launch hologram print. It stays at 1 when idle.
+    @Published public private(set) var revealProgress: Double = 1
 
     /// Seconds of idle time between automatic tea sips (default 4 minutes).
     public var sipInterval: TimeInterval = 240
@@ -35,6 +37,7 @@ public final class AlfredModel: ObservableObject {
     private var talkUntil: TimeInterval?
     private var cardUntil: TimeInterval?
     private var sipUntil: TimeInterval?
+    private var revealStart: TimeInterval?
 
     public init(clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.clock = clock
@@ -42,6 +45,9 @@ public final class AlfredModel: ObservableObject {
         self.lastActivity = t
         self.time = t
     }
+
+    /// True while the launch hologram print is still playing.
+    public var isRevealing: Bool { revealStart != nil }
 
     public static func talkDuration(for text: String) -> TimeInterval {
         max(1.2, min(8.0, 0.8 + 0.045 * Double(text.count)))
@@ -63,6 +69,16 @@ public final class AlfredModel: ObservableObject {
         answerText = trimmed
         talkUntil = t + Self.talkDuration(for: trimmed)
         cardUntil = t + Self.cardDuration(for: trimmed)
+        lastActivity = t
+    }
+
+    /// Start the launch hologram print from the top of the badge.
+    /// It does not change the talking or sipping state.
+    public func beginReveal(now: TimeInterval? = nil) {
+        let t = now ?? clock()
+        time = t
+        revealStart = t
+        revealProgress = 0
         lastActivity = t
     }
 
@@ -93,6 +109,15 @@ public final class AlfredModel: ObservableObject {
     public func tick(now: TimeInterval? = nil) {
         let t = now ?? clock()
         time = t
+
+        if let start = revealStart {
+            let progress = AlfredHologram.progress(start: start, now: t)
+            revealProgress = progress
+            if progress >= 1 {
+                revealStart = nil
+                revealProgress = 1
+            }
+        }
 
         if let end = cardUntil, t >= end {
             cardUntil = nil

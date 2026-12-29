@@ -78,6 +78,7 @@ public final class AlfredController {
     private var timer: Timer?
     private var screenObserver: NSObjectProtocol?
     private var answerObserver: AnyCancellable?
+    private var didPlayLaunchReveal = false
 
     public init(model: AlfredModel = AlfredModel()) {
         self.model = model
@@ -100,10 +101,14 @@ public final class AlfredController {
 
     public func show() {
         model.visible = true
+        if !didPlayLaunchReveal {
+            didPlayLaunchReveal = true
+            model.beginReveal()
+        }
         if badgePanel == nil {
             let frame = currentBadgeFrame()
             let panel = AlfredPanel(frame: frame)
-            panel.contentView = NSHostingView(rootView: AlfredBadgeView(model: model))
+            panel.contentView = NSHostingView(rootView: AlfredHologramBadgeView(model: model))
             badgePanel = panel
         }
         if cardPanel == nil {
