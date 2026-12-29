@@ -39,7 +39,7 @@ public enum AlfredHologram {
         let p = min(max(progress, 0), 1)
         guard !reduce, p < 1 else {
             return Frame(isRevealing: false, visibleFraction: 1, scanPosition: 1,
-                         scanOpacity: 0, ghostOpacity: 0.35, glowOpacity: 0)
+                         scanOpacity: 0, ghostOpacity: 0, glowOpacity: 0)
         }
         let eased = eased(p)
         let flicker = 0.85 + 0.15 * sin(time * 31.0)
