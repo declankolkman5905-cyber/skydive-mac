@@ -203,7 +203,7 @@ def test_the_growth_check_still_catches_a_quadratic_search():
     to 3x that a loaded run can read under it on one try)."""
     quadratic = re.compile(r"a*b").search  # every start scans to the end
 
-    assert _grows(quadratic, "a" * 1500, "a" * 4500) is not None
+    assert _grows(quadratic, "a" * 3000, "a" * 9000) is not None
 
 
 if __name__ == "__main__":
