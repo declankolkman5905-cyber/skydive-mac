@@ -11,12 +11,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          job=162232170355
+          job=162242049239
           url="https://api.github.com/repos/${{ github.repository }}/actions/jobs/${job}/logs"
           curl -sSL --retry 2 -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" "$url" -o "/tmp/job-${job}.log"
           sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //' "/tmp/job-${job}.log" | awk '/Post job cleanup/{exit} {print}' > /tmp/clean.log
           echo "lines=$(wc -l < /tmp/clean.log)"
           echo ---UNIQUE---
-          grep -aE 'error:|Expectation failed|failed|FAILED|XCTAssert|recorded an issue|fatalError|Traceback|Exception|make: \*\*\*' /tmp/clean.log | sort -u | head -n 60
+          grep -aE 'error:|Expectation failed|FAILED|XCTAssert|recorded an issue|fatalError|Traceback|Exception|make: \*\*\*|short test summary|Timeout|timed out' /tmp/clean.log | sort -u | head -n 80
           echo ---TAIL---
-          tail -n 80 /tmp/clean.log
+          tail -n 120 /tmp/clean.log
