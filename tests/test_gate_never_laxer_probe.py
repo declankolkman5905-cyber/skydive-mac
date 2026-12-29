@@ -79,6 +79,7 @@ def test_the_probe_texts_cover_both_paths(texts):
     assert sum(1 for t in probe.near_misses() if gate.DENY_TEXT.search(mains_normalize_for_deny(t))) > 500
 
 
+@pytest.mark.timeout_s(300)
 def test_normalize_for_deny_reads_every_text_as_mains_seven_readings(texts):
     changed = []
     for t in texts:
