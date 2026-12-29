@@ -21,10 +21,10 @@ jobs:
                   return json.load(resp)
           info = req('GET', f'https://api.github.com/repos/{repo}/contents/.github/workflows/ci.yml?ref=main')
           text = base64.b64decode(info['content']).decode()
-          old1 = '    name: python-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 30\n'
-          new1 = '    name: python-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 90\n'
-          old2 = '    name: rust-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 40\n'
-          new2 = '    name: rust-${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 90\n'
+          old1 = '    timeout-minutes: 30\n    strategy:'
+          new1 = '    timeout-minutes: 90\n    strategy:'
+          old2 = '    timeout-minutes: 40\n    strategy:'
+          new2 = '    timeout-minutes: 90\n    strategy:'
           if text.count(old1) != 1 or text.count(old2) != 1:
               raise SystemExit('unexpected ci.yml content')
           out_text = text.replace(old1, new1).replace(old2, new2)
