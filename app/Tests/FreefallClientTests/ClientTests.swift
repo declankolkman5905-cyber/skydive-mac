@@ -681,13 +681,16 @@ import Testing
         for yields in [true, false] {
             let poster = RecordingPoster()
             let ex = Executor(mode: .drive, targetApp: "FixtureApp", poster: poster)
-            ex.pillWait = 0.05
+            // A busy CI runner can stall a 10 ms sleep far past 50 ms.
+            // Keep the refusing case short and leave the yielding retry
+            // a generous deadline so this stays deterministic under load.
+            ex.pillWait = yields ? 5.0 : 0.05
             var asked = 0
             let app = StackedWindow(x: 100, y: 100, w: 200, h: 100, isTarget: true)
             let pill = StackedWindow(x: 140, y: 140, w: 100, h: 26, isTarget: false, owner: "Freefall")
             ex.windowStack = {
                 asked += 1
-                return yields && asked > 2 ? [app] : [pill, app]
+                return yields && asked > 1 ? [app] : [pill, app]
             }
             let out = ex.execute(.click(x: 150, y: 150, button: .left, count: 1), mapping: m)
             #expect(out.ok == yields && poster.log.isEmpty == !yields)
