@@ -6,7 +6,7 @@ It is a fork of [Freefall](https://github.com/walidboulanouar/freefall) (MIT), a
 
 The app keeps its upstream name `Freefall.app` in the source code and build output. Only the repository is named `skydive-mac`.
 
-The original Freefall README is [README.md](README.md). It covers features, models, voice, safety, MCP and the command line in full.
+The root [README.md](README.md) is kept from upstream Freefall, with a fork notice at the top. It covers features, models, voice, safety, MCP and the command line in full.
 
 ## Run it on a Mac
 
@@ -27,10 +27,11 @@ On first open, macOS asks for Screen Recording, Accessibility and Microphone acc
 
 - The Settings > Voice picker and the Python brain now offer **99 spoken languages** from Opensky plus **Detect automatically** (see [docs/LANGUAGES.md](docs/LANGUAGES.md) and [docs/languages-opensky.json](docs/languages-opensky.json)).
 - [docs/RECOMMENDATIONS.md](docs/RECOMMENDATIONS.md): recommendations from comparing the three projects, with exact upstream paths.
+- [docs/QUALITY.md](docs/QUALITY.md): the current quality estimate, observed evidence and the remaining gaps to a 10/10.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [licenses/Opensky-MIT.txt](licenses/Opensky-MIT.txt): attribution and license texts.
 - `freefall doctor --json` prints a machine-readable setup report (`healthy`, checks with `ok`, `missing` or `warn`, and fixes), with tests in `tests/test_doctor_json.py`. openSkydive's voice-intent protocol is still a next step. No openSkydive files are copied yet.
 
-The language data, Python dict and Swift picker are kept in sync by `tests/test_language_catalog.py`. The Python doctor JSON tests and existing doctor tests pass locally in a Python 3.12 virtual environment. Everything else comes from upstream Freefall at commit `3e3ff81`. This fork has not been compiled on a Mac in this environment; run `make app` and `make test` before you rely on it.
+The language data, Python dict and Swift picker are kept in sync by `tests/test_language_catalog.py`. Everything else comes from upstream Freefall at commit `3e3ff81`, plus the changes listed in this guide. The fork builds and runs its Swift and Python tests on macOS and in GitHub Actions; see [docs/QUALITY.md](docs/QUALITY.md) for the current estimate, evidence and limits. Run `make app`, `make test` and `make ci` for current results. Real-desktop permission prompts, microphone quality and browser password masking still need a person at the Mac before a release is shared.
 
 ## Free extras built into this fork
 

@@ -10,6 +10,7 @@ These come from comparing [Freefall](https://github.com/walidboulanouar/freefall
 4. A root guide ([SKYDIVE_MAC.md](../SKYDIVE_MAC.md)) and a clearer repo description so the macOS purpose is obvious.
 5. `freefall doctor --json`: one JSON object with `healthy`, `checks` (`name`, `status` is `ok`, `missing` or `warn`, `text`, `fix`), `fixes` and `notes`. It works with `--ping` and exits 1 when a fix is needed. The code is in `src/freefall/doctor_json.py`, with tests in `tests/test_doctor_json.py`.
 6. Free local extras in `src/freefall/extras/` (`python -m freefall.extras`, console script `freefall-extras`): gold on-screen target rings, "watch me once" routines, proactive heartbeat, homework critic loop, local Ollama memory search, failure replay memory, call mode, mode switches and named workflows with one literal value (`save workflow NAME [...]`, `run workflow NAME with value`, `list workflows`, `delete workflow NAME`; code in `src/freefall/extras/workflows.py`, tests in `tests/test_extras_workflows.py` and the session wiring test in `tests/test_extras_wiring.py`). They use only macOS frameworks and local Ollama (remote URLs are refused), with tests in `tests/test_extras_*.py` and `app/Tests/FreefallClientTests/PilotRingTests.swift`. See [SKYDIVE_MAC.md](../SKYDIVE_MAC.md#free-extras-built-into-this-fork).
+7. A checked quality baseline ([QUALITY.md](QUALITY.md)) with the current estimate and limits, a fork-first README, a mypy no-regression ratchet (154 errors max, from 154 on 29 Dec 2026), and doc consistency tests in `tests/test_fork_docs.py`.
 
 ## Next steps, highest value first
 
@@ -20,7 +21,7 @@ These come from comparing [Freefall](https://github.com/walidboulanouar/freefall
 5. **Static guard on model-written Python in private mode.** openSkydive's `openskydive_bridge/scope.py` blocks unsafe imports and file access with an AST check, with tests in `bridge/tests/test_scope.py`.
 6. **Signed and notarized downloads.** Freefall's roadmap lists this first. It needs a paid Apple Developer account, so it is not free.
 7. **More MCP tools and remote brains.** Freefall's roadmap item; expose more local tools and allow a remote brain with clear consent.
-8. **Test on a real Mac before sharing builds.** This fork has not been compiled here. Run `make app`, `make test` and a short dry-run on Apple silicon first. Also measure more models in `BENCHMARKS.md`; the Anthropic, Gemini, ChatGPT and Ollama routes are not measured yet.
+8. **Live desktop verification before sharing builds.** The fork builds and its automated tests run on macOS and in GitHub Actions (29 Dec 2026). Still needed: real microphone and voice-quality checks, real-desktop permission prompts, browser password-masking checks and end-to-end control runs. Also measure more models in `BENCHMARKS.md`; the Anthropic, Gemini, ChatGPT and Ollama routes are not measured yet.
 
 ## License notes for anyone porting these
 

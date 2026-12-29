@@ -7,12 +7,14 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml"><img src="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/declankolkman5905-cyber/skydive-mac/actions/workflows/ci.yml"><img src="https://github.com/declankolkman5905-cyber/skydive-mac/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Windows-preview-0078D4" alt="Windows preview">
   <img src="https://img.shields.io/badge/Linux-preview-555555" alt="Linux preview">
 </p>
+
+> **This is the `skydive-mac` fork of Freefall.** Start with [SKYDIVE_MAC.md](SKYDIVE_MAC.md) for the fork guide, local extras, JARVIS work and verified status ([docs/QUALITY.md](docs/QUALITY.md)). The Freefall README below is kept from upstream for reference: its download buttons, release and setup links, and issue links go to the upstream `walidboulanouar/freefall` project, not to this fork. To run this fork from source, use `git clone https://github.com/declankolkman5905-cyber/skydive-mac && cd skydive-mac`, then `make app`.
 
 <p align="center"><b>The #1 open-source alternative to OpenAI Skydive. Talk, it clicks.</b></p>
 
@@ -55,7 +57,7 @@ Homebrew is not published yet. Use the one-line installer or the DMG above.
 From source (needs the Command Line Tools, `xcode-select --install`, no Xcode, and Python 3.11+ or [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-git clone https://github.com/walidboulanouar/freefall && cd freefall
+git clone https://github.com/declankolkman5905-cyber/skydive-mac && cd skydive-mac
 make app                      # Python brain in .venv + Freefall.app, one command
 open app/build/Freefall.app
 ```
@@ -98,7 +100,7 @@ Steps for the agent:
 ```bash
 curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh      # checks the SHA-256, installs Freefall.app, opens it
 # or, from source:
-git clone https://github.com/walidboulanouar/freefall && cd freefall && make app && open app/build/Freefall.app
+git clone https://github.com/declankolkman5905-cyber/skydive-mac && cd skydive-mac && make app && open app/build/Freefall.app
 ```
 
 Steps for you, in the Freefall window that opens:

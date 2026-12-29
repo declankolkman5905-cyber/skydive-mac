@@ -189,6 +189,11 @@ COV_FAIL_UNDER := $(COV_FLOOR)
 else
 COV_FAIL_UNDER := 0
 endif
+# Type-checking ratchet: mypy 2.4.1 (pinned in requirements-tools.txt)
+# reported 154 errors in src/ on Linux and macOS on 29 Dec 2026. New errors
+# fail the gate; lower this number as errors are fixed. At zero it becomes a
+# normal full gate.
+MYPY_MAX_ERRORS := 154
 # Own temp folder: the shared system one is cleaned up by other pytest runs on
 # the same machine, which fails tests at setup.
 PYTEST_ARGS := -p no:cacheprovider --basetemp .scratch/pytest-tmp
@@ -214,7 +219,7 @@ fmt: tools-python
 	$(TPY)/ruff format .
 	$(CARGO) fmt --manifest-path $(CLIENTS) --all
 
-# Lint: ruff (rules in pyproject.toml), ruff format, cargo fmt; mypy reports only.
+# Lint: ruff (rules in pyproject.toml), ruff format, cargo fmt; mypy no-regression ratchet.
 ci-lint: ci-style ci-types
 
 ci-style: tools-python venv
@@ -223,8 +228,11 @@ ci-style: tools-python venv
 	$(CARGO) fmt --manifest-path $(CLIENTS) --all --check
 
 ci-types: tools-python venv
-	@n=$$($(TPY)/mypy --python-executable $(PY) 2>&1 | grep -c ': error:' || true); \
-		echo "mypy (report only, not a gate yet): $$n error(s) in src/"
+	@out=$$($(TPY)/mypy --python-executable $(PY) 2>&1); code=$$?; \
+		n=$$(printf '%s\n' "$$out" | grep -c ': error:' || true); \
+		echo "mypy errors: $$n (max $(MYPY_MAX_ERRORS); lower the baseline when this drops)"; \
+		if [ "$$code" -ne 0 ] && [ "$$code" -ne 1 ]; then printf '%s\n' "$$out" | tail -20; echo "mypy did not run cleanly (exit $$code)"; exit 1; fi; \
+		if [ "$$n" -gt "$(MYPY_MAX_ERRORS)" ]; then printf '%s\n' "$$out" | grep ': error:' | head -20; echo "mypy error ratchet failed: $$n > $(MYPY_MAX_ERRORS)"; exit 1; fi
 
 # The protocol schema is valid JSON Schema and every example in it validates,
 # and the brain's frames match it (tests/test_protocol_spec.py).

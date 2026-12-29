@@ -30,7 +30,7 @@ cargo commands). It stops at the first problem:
 
 | Part | Target | What it checks |
 | --- | --- | --- |
-| Lint | `make ci-lint` | `ruff check`, `ruff format --check`, `cargo fmt --check`; mypy prints its error count (report only for now) |
+| Lint | `make ci-lint` | `ruff check`, `ruff format --check`, `cargo fmt --check`; mypy enforces a no-regression ratchet (154 errors max on 29 Dec 2026; lower it as errors are fixed, and make it a full gate at zero) |
 | Schema | `make ci-schema` | the protocol schema is valid, its examples validate, the brain's frames match it |
 | Python | `make ci-python` | every test, with line coverage at or above the floor in the Makefile (macOS) |
 | Rust | `make ci-rust` | `cargo clippy -D warnings` (also for the Windows backends), every client test |
