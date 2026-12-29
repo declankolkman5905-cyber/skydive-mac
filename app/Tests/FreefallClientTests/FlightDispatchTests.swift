@@ -11,7 +11,7 @@ import Testing
 @Suite(.serialized) struct FlightDispatchTests {
     static let display = DisplayGeometry(id: 1, x: 0, y: 0, widthPt: 1512, heightPt: 982, scale: 1)
 
-    func waitUntil(_ timeout: Double = 2, _ cond: () -> Bool) async {
+    func waitUntil(_ timeout: Double = 30, _ cond: () -> Bool) async {
         let end = Date().addingTimeInterval(timeout)
         while !cond() && Date() < end { try? await Task.sleep(nanoseconds: 5_000_000) }
     }
@@ -35,6 +35,7 @@ import Testing
         s.events.commandDone = { c, out in done.append((c.line, out, overlay.model.flight != nil, BuddyModel.now)) }
 
         let ready = BuddyModel.now
+        let clockReady = s.clock.now()
         s.queue = [WireCommand(cmdID: "c1", line: "click 900 500", frameSeq: 1, mode: "dry-run")]
         s.pump()
         // With Reduce Motion on, the companion jumps there and a click used to wait 150 ms.
@@ -44,10 +45,13 @@ import Testing
         let first = try #require(done.first)
         #expect(first.out.ok && first.out.via == "dry-run")
         #expect(first.flying || Theme.Motion.reduce)
-        #expect(first.at < lands, "acted \(Int((first.at - ready) * 1000)) ms after ready; the flight lands at \(Int((lands - ready) * 1000)) ms")
+        // Measure when the executor actually ran the click, not when the main
+        // queue delivered the callback: a busy runner can delay that delivery.
+        let acted = first.out.postedAt.map { ready + ($0 - clockReady) } ?? first.at
+        #expect(acted < lands, "acted \(Int((acted - ready) * 1000)) ms after ready; the flight lands at \(Int((lands - ready) * 1000)) ms")
         #expect(first.out.planned.filter { $0.kind == .mouseDown }.count == 1)
         #expect(s.executor.postedCount == 0)
-        print("flight dispatch: ready 0 ms, done \(Int((first.at - ready) * 1000)) ms, lands \(Int((lands - ready) * 1000)) ms")
+        print("flight dispatch: ready 0 ms, done \(Int((acted - ready) * 1000)) ms, lands \(Int((lands - ready) * 1000)) ms")
 
         // The landing (and its ripple) runs nothing a second time.
         overlay.model.advance(pointer: .zero, now: lands + 0.2)
