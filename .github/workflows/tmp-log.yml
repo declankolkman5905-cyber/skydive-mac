@@ -1,0 +1,22 @@
+name: log helper
+on: push
+permissions:
+  actions: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch failed job log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          job=162206224393
+          url="https://api.github.com/repos/${{ github.repository }}/actions/jobs/${job}/logs"
+          curl -sSL --retry 2 -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" "$url" -o "/tmp/job-${job}.log"
+          echo "bytes=$(wc -c < /tmp/job-${job}.log)"
+          sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //' "/tmp/job-${job}.log" > "/tmp/clean.log"
+          echo ---FAIL---
+          grep -aE 'error:|Error|failed|FAILED|fatal|Traceback|Exception|not found' /tmp/clean.log | tail -n 25
+          echo ---TAIL---
+          tail -n 70 /tmp/clean.log
