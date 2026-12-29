@@ -18,8 +18,10 @@ use serde_json::Value;
 const FLOOR_MS: f64 = 0.5;
 /// Linear growth doubles the time when the input doubles; quadratic is 4x.
 const MAX_RATIO: f64 = 3.0;
-/// Release build on an M-series Mac: the slowest unit takes about 5 ms.
-const CAP_MS: f64 = 15.0;
+/// Release build on an M-series Mac: the slowest unit takes about 5 ms. Slow
+/// Intel CI runners take about 4-6x that; the linear growth ratio and
+/// ABORT_MS still catch non-linear slowdowns.
+const CAP_MS: f64 = 60.0;
 /// A search this slow at a small size is exponential: fail before larger ones.
 const ABORT_MS: f64 = 500.0;
 
