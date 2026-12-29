@@ -286,7 +286,7 @@ final class AppState: ObservableObject {
     var liveVoice: Bool { voiceOn && !quietSessions }
 
     var speechSettings: SpeechSettings {
-        SpeechSettings(enabled: voiceOn, engine: voiceEngine, voice: voiceName.isEmpty ? nil : voiceName, rate: voiceRate)
+        SpeechSettings(enabled: voiceOn, engine: voiceEngine, voice: voiceName.isEmpty ? nil : voiceName, rate: voiceRate, language: voiceLanguage)
     }
 
     /// The running session keeps its engine; swap it for the new settings.
@@ -542,7 +542,7 @@ final class AppState: ObservableObject {
         voiceOn = d.object(forKey: "voiceOn") as? Bool ?? false
         voiceEngine = SpeechSettings.Engine(rawValue: d.string(forKey: "voiceEngine") ?? "") ?? .system  // cloud is opt-in
         voiceName = d.string(forKey: "voiceName") ?? ""
-        voiceRate = d.object(forKey: "voiceRate") as? Double ?? 0.5
+        voiceRate = d.object(forKey: "voiceRate") as? Double ?? 0.54
         pointerTolerance = PointerTolerance(rawValue: d.string(forKey: "pointerTolerance") ?? "") ?? .standard
         tasks = HistoryStore.load()
         // Before the set existed a plain flag was stored. An old `true`

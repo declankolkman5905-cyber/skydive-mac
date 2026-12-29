@@ -261,3 +261,37 @@ def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
 def test_language_follows_the_user(monkeypatch):
     monkeypatch.setenv("FREEFALL_SPEECH_LANGUAGE", "fr-FR")
     assert local_speech.language(("en", "de", "es", "fr")) == "fr"
+
+
+def test_groq_whisper_preserves_selected_language_and_uses_british_context_only_for_english():
+    from freefall.audio.stt import GroqTranscription
+
+    english = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="en-GB")
+    form = english.form()
+    assert form["model"] == "whisper-large-v3"
+    assert form["response_format"] == "json"
+    assert form["language"] == "en"
+    assert "British English" in form["prompt"]
+    assert "verbatim" in form["prompt"]
+    assert "Freefall" in form["prompt"] and "FaceTime" in form["prompt"] and "Esc" in form["prompt"]
+
+    french = GroqTranscription("whisper-large-v3", "test-key", "https://api.groq.com/openai/v1", language="fr-FR")
+    assert french.form()["language"] == "fr"
+    assert "prompt" not in french.form()
+
+    automatic = GroqTranscription("whisper-large-v3-turbo", "test-key", "https://api.groq.com/openai/v1")
+    assert "language" not in automatic.form()
+    assert "prompt" not in automatic.form()
+
+    config = Config(stt="groq:whisper-large-v3-turbo")
+    assert config.base_url("groq") == "https://api.groq.com/openai/v1"
+    assert isinstance(make_stt(config.stt, config), GroqTranscription)
+
+
+def test_groq_uses_standard_key_env_but_is_not_the_default_speech_provider(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    config = Config()
+    assert config.stt == "openai:gpt-4o-mini-transcribe"
+    assert config.api_key("groq") == "test-groq-key"
+    assert config.api_key_source("groq") == "GROQ_API_KEY"
+    assert config.base_url("groq") == "https://api.groq.com/openai/v1"

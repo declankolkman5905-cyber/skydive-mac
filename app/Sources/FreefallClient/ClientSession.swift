@@ -180,7 +180,13 @@ public final class ClientSession {
     /// held, or Live on). The app owns the microphone, so it answers; nil
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
-    lazy var voice = VoicePlayer()
+    /// Live audio output stays lazy in production; tests may inject a recording sink.
+    private var voiceOverride: PCMSink?
+    lazy var defaultVoice = VoicePlayer()
+    var voice: PCMSink {
+        get { voiceOverride ?? defaultVoice }
+        set { voiceOverride = newValue }
+    }
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
@@ -257,6 +263,13 @@ public final class ClientSession {
     /// Silence now (talk shortcut, Esc). Queued lines are dropped too.
     public func stopSpeaking() { speaker?.stop() }
 
+    /// Live provides its own PCM. Keep it separate from spoken `say` events,
+    /// which are suppressed while Live is active to prevent duplicate speech.
+    func receiveLiveMedia(_ media: MediaFrame) {
+        guard mayTalk, media.kind == .voice, speakLive, !stopped else { return }
+        voice.play(media.payload)
+    }
+
     /// One Esc: stop talking and wipe the drawings (the brain hears it).
     /// Esc twice still stops everything.
     func escapePressed() {
@@ -282,10 +295,7 @@ public final class ClientSession {
         KeyboardLayout.shared.warmUp()
         connection.onOpen = { [weak self] in self?.opened() }
         connection.onEvent = { [weak self] in self?.handle($0) }
-        connection.onMedia = { [weak self] m in
-            guard let self, self.mayTalk, m.kind == .voice, self.speakLive, !self.stopped else { return }
-            self.voice.play(m.payload)
-        }
+        connection.onMedia = { [weak self] m in self?.receiveLiveMedia(m) }
         connection.onClose = { [weak self] why in
             self?.events.disconnected(why)
             self?.close()

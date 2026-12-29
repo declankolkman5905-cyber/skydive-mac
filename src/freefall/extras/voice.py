@@ -30,6 +30,13 @@ _BRIEF = re.compile(
     re.I,
 )
 _CALL = re.compile(r"(?:call|phone|ring|facetime)\s+(.+)", re.I)
+_TRAILING = re.compile(r"(?:[,\s]+(?:please|right now|now))+$", re.I)
+_EMERGENCY = frozenset({"911", "112", "999", "000", "110", "111", "119"})
+# Reject phrases that are clearly requests to the planner, not contact names.
+_NOT_A_NAME = frozenset(
+    "a an and as at back because by cases for from function if in it later me my now off on or our out please "
+    "right soon that the them these this those to today tomorrow tonight up us when with you your".split()
+)
 _WORKFLOW_SAVE = re.compile(r"save workflow\s+(\S+)\s+(.+)", re.I)
 _WORKFLOW_RUN = re.compile(r"run workflow\s+(\S+?)(?:\s+with\s+(.+))?", re.I)
 _WORKFLOW_DELETE = re.compile(r"delete workflow\s+(\S+)", re.I)
@@ -60,6 +67,22 @@ def _clean(text: str) -> str:
 
 def _query(value: str) -> str:
     return " ".join(value.strip().strip(" .!?;:\"'“”").split())[:300]
+
+
+def _person(value: str) -> str | None:
+    """A plausible contact name or contact address; otherwise use the planner."""
+    try:
+        name = callmode.clean_name(_TRAILING.sub("", value))
+    except ValueError:
+        return None
+    if name in _EMERGENCY:
+        return name  # call_reply refuses it explicitly; never open FaceTime for it
+    words = name.split()
+    if callmode.normalize_target(name) is not None and (any(c.isdigit() for c in name) or "@" in name):
+        return name
+    if len(words) > 3 or not all(any(c.isalpha() for c in word) for word in words):
+        return None
+    return None if any(word.casefold().split("'")[0].strip(",") in _NOT_A_NAME for word in words) else name
 
 
 _WORKFLOW_PREFIX = "workflow~"
@@ -116,20 +139,11 @@ def match(text: str) -> Request | None:
             if query and query.casefold() not in {"for", "about", "on"}:
                 return Request("memory", raw, query=query)
             return None
-    found = _BRIEF.fullmatch(clean)
-    if found:
-        try:
-            name = callmode.clean_name(found.group(1))
-        except ValueError:
-            return None
-        return Request("brief", raw, name=name)
-    found = _CALL.fullmatch(clean)
-    if found:
-        try:
-            name = callmode.clean_name(found.group(1))
-        except ValueError:
-            return None
-        return Request("call", raw, name=name)
+    for kind, pattern in (("brief", _BRIEF), ("call", _CALL)):
+        found = pattern.fullmatch(clean)
+        if found:
+            name = _person(found.group(1))
+            return Request(kind, raw, name=name) if name else None
     if _WORKFLOW_LIST.fullmatch(clean):
         return _pack(Request("workflow", raw, op="list"))
     found = _WORKFLOW_SAVE.fullmatch(clean)
@@ -208,14 +222,16 @@ def call_reply(
     if (workflow := _unpack(name)) is not None:
         return workflow_reply(workflow, data_dir)
     clean = callmode.clean_name(name)
+    if dial and clean in _EMERGENCY:
+        return f"I cannot make emergency calls. Call {clean} on a phone now.", ()
     card = _flat(brief_fn(clean, data_dir))
     if not dial:
         say = card if card else NO_BRIEF.format(name=clean)
         return say[:900], ()
     if card:
-        say = f"Calling {clean}. Here is your brief. {card}"
+        say = f"Opening FaceTime for {clean}. Here is your brief. {card}"
     else:
-        say = f"Calling {clean}. No local notes yet."
+        say = f"Opening FaceTime for {clean}. No local notes yet."
     return say[:900], ('open "FaceTime"',)
 
 
