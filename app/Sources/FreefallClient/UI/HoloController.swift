@@ -107,7 +107,8 @@ final class HoloController {
         p.sharingType = .none
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         p.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
-        let host = NSHostingView(rootView: HoloBlueprintView(blueprint: blueprint))
+        let reduced = Theme.Motion.reduce
+        let host = NSHostingView(rootView: HoloBlueprintView(blueprint: blueprint, startedAt: Date(), reduceMotion: reduced))
         host.frame = NSRect(origin: .zero, size: frame.size)
         host.autoresizingMask = [.width, .height]
         p.contentView = host
@@ -116,7 +117,6 @@ final class HoloController {
         panel = p
         installEscapeMonitors()
         observeScreens()
-        let reduced = Theme.Motion.reduce
         let seconds = reduced ? 3.0 : HoloTimeline.total
         let work = DispatchWorkItem { [weak self] in self?.dismissOnMain() }
         autoClose = work
